@@ -321,24 +321,134 @@ export const NAKSHATRA_PROFILES: Record<string, NakshatraProfile> = {
   },
 };
 
+export interface DaanDetail {
+  why: string;
+  exactItems: string;
+  timing: string;
+  recipient: string;
+  procedure: string;
+  precaution: string;
+  mantra: string;
+}
+
 export interface DaanRecommendation {
   category: string;
   trigger: string;
   remedy: string;
   day: string;
   priority: 'high' | 'medium' | 'standard';
+  details: DaanDetail;
 }
 
-const PLANET_DAAN: Record<string, { item: string; day: string }> = {
-  Sun: { item: 'Wheat, jaggery, copper vessel, or red lentils (masoor dal)', day: 'Sunday' },
-  Moon: { item: 'White rice, milk, curd, pure drinking water, or white cloth', day: 'Monday' },
-  Mars: { item: 'Red lentils (masoor dal), jaggery, red cloth, or sweets for laborers', day: 'Tuesday' },
-  Mercury: { item: 'Green moong dal, spinach/fodder for cows, notebooks, or pens for students', day: 'Wednesday' },
-  Jupiter: { item: 'Chana dal (yellow gram), turmeric, bananas, yellow cloth, or educational books', day: 'Thursday' },
-  Venus: { item: 'White rice, sugar/kheer, curd, cotton clothing, or fragrance/soap', day: 'Friday' },
-  Saturn: { item: 'Black sesame, mustard oil, black urad dal, iron utensil, or warm dark blanket', day: 'Saturday' },
-  Rahu: { item: 'Coconut, black/blue blanket, seven-grain mixture (satnaja), or shelter food', day: 'Saturday' },
-  Ketu: { item: 'Multi-colored blanket, sesame seeds, or food for stray dogs/animals', day: 'Tuesday' },
+const PLANET_DAAN: Record<string, { item: string; day: string; detail: Omit<DaanDetail, 'why'> }> = {
+  Sun: {
+    item: 'Wheat, jaggery, copper vessel, or red lentils (masoor dal)',
+    day: 'Sunday',
+    detail: {
+      exactItems: '1.25 kg whole wheat or red lentils (masoor dal), 250 g–500 g jaggery (gud), or a small clean copper vessel / red cotton cloth.',
+      timing: 'Sunday morning within 1–2 hours after local sunrise (Surya Hora).',
+      recipient: 'Elderly persons in need, father-figures, temple kitchens, or public eye/health charities.',
+      procedure: 'Place the clean, unused items in a vessel or cloth, hold a quiet intention (Sankalpa) for humility and vitality, and hand them over respectfully without publicity.',
+      precaution: 'Avoid giving stale grain or rusted copper. If Sun is a strong unafflicted benefic Lagna lord (Leo), prefer offering water (Arghya) rather than giving away solar items heavily.',
+      mantra: 'Om Hram Hrim Hraum Sah Suryaya Namah (108×)',
+    },
+  },
+  Moon: {
+    item: 'White rice, milk, curd, pure drinking water, or white cloth',
+    day: 'Monday',
+    detail: {
+      exactItems: '1.25 kg unbroken white rice, 500 ml–1 L fresh milk or curd, sugar/misri, or clean white cotton cloth.',
+      timing: 'Monday morning (Chandra Hora) or during Shukla Paksha (waxing Moon) for steadiness.',
+      recipient: 'Mothers/elderly women in need, community kitchens, travelers needing clean drinking water, or orphanages.',
+      procedure: 'Donate calmly before noon with both hands. Offering cool drinking water in summer (pyau) is classically praised for Moon afflictions.',
+      precaution: 'Never donate spoiled milk or broken/damp rice. Avoid excessive night-time dairy or emotional agitation on the day of donation.',
+      mantra: 'Om Shram Shrim Shraum Sah Chandraya Namah (108×)',
+    },
+  },
+  Mars: {
+    item: 'Red lentils (masoor dal), jaggery, red cloth, or sweets for laborers',
+    day: 'Tuesday',
+    detail: {
+      exactItems: '1.25 kg whole red lentils (masoor dal), 500 g jaggery (gud), red cotton cloth, or copper utensil.',
+      timing: 'Tuesday morning to early afternoon (Mangal Hora), ideally on Shukla Paksha Tuesdays.',
+      recipient: 'Physical laborers, young athletes, injured/emergency patients (voluntary blood donation when medically eligible), or Hanuman temple prasad.',
+      procedure: 'Serve freshly cooked simple meals or clean dry grains while maintaining calm speech and restraint from anger throughout the day.',
+      precaution: 'Do not donate sharp weapons/knives or damaged iron. Avoid heated arguments immediately after making the Sankalpa.',
+      mantra: 'Om Kram Krim Kraum Sah Bhaumaya Namah (108×)',
+    },
+  },
+  Mercury: {
+    item: 'Green moong dal, spinach/fodder for cows, notebooks, or pens for students',
+    day: 'Wednesday',
+    detail: {
+      exactItems: '250 g–1.25 kg whole green moong dal, fresh green leafy fodder (for cows), or unused notebooks, pencils, and textbooks.',
+      timing: 'Wednesday morning between sunrise and solar noon (Budha Hora).',
+      recipient: 'Schoolchildren/students lacking supplies, libraries, cow shelters (gaushala), or community literacy programs.',
+      procedure: 'Verify items are neat, complete, and useful. Speaking honestly and avoiding gossip on Wednesday amplifies Budha harmony.',
+      precaution: 'Avoid donating torn books, dried-out pens, or wilted greens. Do not mock younger people or students.',
+      mantra: 'Om Bram Brim Braum Sah Budhaya Namah (108×)',
+    },
+  },
+  Jupiter: {
+    item: 'Chana dal (yellow gram), turmeric, bananas, yellow cloth, or educational books',
+    day: 'Thursday',
+    detail: {
+      exactItems: '1.25 kg yellow chana dal, 100 g–250 g turmeric (haldi), ripe bananas (even count, e.g. 6 or 12), yellow cloth, or scholarly texts.',
+      timing: 'Thursday morning during Guru Hora (first hour after sunrise).',
+      recipient: 'Teachers, mentors, scholars, temple kitchens, Vedic schools, or deserving students.',
+      procedure: 'Offer with gratitude and respect for knowledge. Expressing sincere thanks to teachers/elders pairs traditionally with Guru Daan.',
+      precaution: 'Never donate stale or bruised fruit, or torn religious/study books. Avoid arrogance about one’s own wisdom or charity.',
+      mantra: 'Om Gram Grim Graum Sah Gurave Namah (108×)',
+    },
+  },
+  Venus: {
+    item: 'White rice, sugar/kheer, curd, cotton clothing, or fragrance/soap',
+    day: 'Friday',
+    detail: {
+      exactItems: '1.25 kg white rice, 500 g sugar/mishri or kheer ingredients, curd, clean white/cream cotton clothing, or pure soap/natural sandalwood.',
+      timing: 'Friday morning (Shukra Hora) or early evening twilight.',
+      recipient: 'Women in need, young brides/families needing household essentials, or community shelters.',
+      procedure: 'Keep yourself and the items spotless and pleasantly wrapped. Treating women and partners with dignity is classically central to Shukra remedies.',
+      precaution: 'Avoid gifting torn, heavily used, or synthetic flashy items in place of clean essentials. Avoid intoxication or wasteful indulgence on Friday.',
+      mantra: 'Om Dram Drim Draum Sah Shukraya Namah (108×)',
+    },
+  },
+  Saturn: {
+    item: 'Black sesame, mustard oil, black urad dal, iron utensil, or warm dark blanket',
+    day: 'Saturday',
+    detail: {
+      exactItems: '500 g–1.25 kg black urad dal or black sesame (kala til), 250–500 ml mustard oil, a simple iron tawa/bowl, or a clean dark/black warm blanket.',
+      timing: 'Saturday evening around or just after local sunset (Shani Hora).',
+      recipient: 'Sanitation workers, daily-wage manual laborers, elderly persons, shelters for the homeless, or disability support groups.',
+      procedure: 'Give quietly and humbly with direct respect. Paying workers fairly and on time is the highest practical Shani remedy in classical commentary.',
+      precaution: 'Never donate leaking oil containers, rusty/broken iron, or dirty clothes. Do not consume alcohol or mistreat service workers.',
+      mantra: 'Om Pram Prim Praum Sah Shanicharaya Namah (108×)',
+    },
+  },
+  Rahu: {
+    item: 'Coconut, black/blue blanket, seven-grain mixture (satnaja), or shelter food',
+    day: 'Saturday',
+    detail: {
+      exactItems: '1 whole dry coconut (with husk), a clean dark blue/black blanket, 1.25 kg satnaja (7 mixed whole grains), or warm meal packets.',
+      timing: 'Saturday evening after sunset (Sandhya period) or during Rahu Kaal with focused restraint.',
+      recipient: 'Homeless shelters, sanitation workers, leper/chronic-care clinics, or bird/animal feeders.',
+      procedure: 'Keep the donation completely anonymous where possible. Classical texts emphasize cleanliness and transparency in speech to stabilize Rahu.',
+      precaution: 'Avoid accepting donated electronics/scrap or hoarding clutter. Avoid intoxicants, gambling, and deceptive shortcuts.',
+      mantra: 'Om Bhram Bhrim Bhraum Sah Rahave Namah (108×)',
+    },
+  },
+  Ketu: {
+    item: 'Multi-colored blanket, sesame seeds, or food for stray dogs/animals',
+    day: 'Tuesday',
+    detail: {
+      exactItems: 'A clean black-and-white/multi-colored blanket, 500 g sesame seeds, or safe nutritious food (plain roti/rice) for stray dogs.',
+      timing: 'Tuesday or Saturday early morning or dusk (twilight hours).',
+      recipient: 'Stray animal rescues, shelters, wandering ascetics, or underserved clinics.',
+      procedure: 'Serve silently without expecting gratitude or recognition — Ketu remedies emphasize detachment from outcome.',
+      precaution: 'Do not feed dogs sugary, spicy, or toxic foods (onions, chocolate, salted snacks). Avoid injuring animals.',
+      mantra: 'Om Sram Srim Sraum Sah Ketave Namah (108×)',
+    },
+  },
 };
 
 const CONJUNCTION_RULES: Array<{
@@ -348,18 +458,151 @@ const CONJUNCTION_RULES: Array<{
   remedy: string;
   day: string;
   priority: 'high' | 'medium';
+  detail: Omit<DaanDetail, 'why'>;
 }> = [
-  { a: 'Saturn', b: 'Rahu', name: 'Shrapit Yoga (Sa + Ra)', remedy: 'Donate black urad dal, mustard oil, and cooked meals to elders or sanitation workers.', day: 'Saturday', priority: 'high' },
-  { a: 'Jupiter', b: 'Rahu', name: 'Guru-Chandal Yoga (Ju + Ra)', remedy: 'Donate yellow gram (chana dal), turmeric, and study books to students or teachers.', day: 'Thursday', priority: 'high' },
-  { a: 'Mars', b: 'Rahu', name: 'Angarak Yoga (Ma + Ra)', remedy: 'Donate red lentils, jaggery, and clean water or blood donation when eligible.', day: 'Tuesday', priority: 'high' },
-  { a: 'Moon', b: 'Rahu', name: 'Grahan Yoga (Mo + Ra)', remedy: 'Donate white rice, coconut, and milk; serve clean drinking water.', day: 'Monday', priority: 'high' },
-  { a: 'Moon', b: 'Ketu', name: 'Grahan Yoga (Mo + Ke)', remedy: 'Donate multi-colored blanket, rice, or milk to charitable shelters.', day: 'Monday', priority: 'high' },
-  { a: 'Sun', b: 'Rahu', name: 'Surya-Grahan Yoga (Su + Ra)', remedy: 'Donate wheat, jaggery, and copper; assist elders with basic healthcare.', day: 'Sunday', priority: 'high' },
-  { a: 'Sun', b: 'Saturn', name: 'Surya-Shani Conjunction (Su + Sa)', remedy: 'Donate wheat on Sunday and black sesame/mustard oil on Saturday; cultivate harmony with father/mentors.', day: 'Saturday / Sunday', priority: 'high' },
-  { a: 'Mars', b: 'Saturn', name: 'Dwandwa Yoga (Ma + Sa)', remedy: 'Donate red lentils or warm meals to manual workers and avoid sharp anger.', day: 'Tuesday / Saturday', priority: 'medium' },
-  { a: 'Moon', b: 'Saturn', name: 'Vish Yoga (Mo + Sa)', remedy: 'Donate milk/rice on Monday and warm dark clothing or sesame on Saturday.', day: 'Monday / Saturday', priority: 'high' },
-  { a: 'Venus', b: 'Saturn', name: 'Shukra-Shani Amalgamation (Ve + Sa)', remedy: 'Donate white cloth or food on Friday and mustard oil/iron on Saturday.', day: 'Friday / Saturday', priority: 'medium' },
-  { a: 'Mercury', b: 'Rahu', name: 'Jada / Tech-Intellect Yoga (Me + Ra)', remedy: 'Donate green moong dal, stationery, and books for underprivileged students.', day: 'Wednesday', priority: 'medium' },
+  {
+    a: 'Saturn', b: 'Rahu', name: 'Shrapit Yoga (Sa + Ra)',
+    remedy: 'Black urad dal, mustard oil, and cooked meals to elders or sanitation workers.',
+    day: 'Saturday', priority: 'high',
+    detail: {
+      exactItems: '1.25 kg black urad dal, 500 ml mustard oil, a dark warm blanket, and 1–5 packets of fresh warm vegetarian meals.',
+      timing: 'Saturday evening after sunset.',
+      recipient: 'Sanitation workers, elderly persons without family support, or homeless shelters.',
+      procedure: 'Repeat consistently for 7 or 11 Saturdays if possible. Pair with humility and avoiding blame toward ancestors or elders.',
+      precaution: 'Do not donate stale food or engage in unethical financial dealings.',
+      mantra: 'Om Sham Shanicharaya Namah (108×) + Om Ram Rahave Namah (108×)',
+    },
+  },
+  {
+    a: 'Jupiter', b: 'Rahu', name: 'Guru-Chandal Yoga (Ju + Ra)',
+    remedy: 'Yellow gram (chana dal), turmeric, and study books to students or teachers.',
+    day: 'Thursday', priority: 'high',
+    detail: {
+      exactItems: '1.25 kg yellow chana dal, 200 g turmeric, yellow cloth, and clean educational notebooks/books.',
+      timing: 'Thursday morning within 1 hour of sunrise.',
+      recipient: 'Students, teachers, public libraries, or traditional schools.',
+      procedure: 'Donate cleanly and practice honest self-reflection; verify advice/mentors carefully rather than rejecting all tradition.',
+      precaution: 'Never disrespect teachers or donate damaged books.',
+      mantra: 'Om Brim Brihaspataye Namah (108×)',
+    },
+  },
+  {
+    a: 'Mars', b: 'Rahu', name: 'Angarak Yoga (Ma + Ra)',
+    remedy: 'Red lentils, jaggery, and clean water or voluntary blood donation when eligible.',
+    day: 'Tuesday', priority: 'high',
+    detail: {
+      exactItems: '1.25 kg masoor dal, 500 g jaggery, and clean drinking water (or voluntary blood donation at an accredited hospital).',
+      timing: 'Tuesday morning.',
+      recipient: 'Manual workers, emergency medical charities, or public water stations.',
+      procedure: 'Combine with physical exercise/breathing discipline to channel sudden heat constructively.',
+      precaution: 'Avoid confrontation, reckless driving, and alcohol on Tuesdays.',
+      mantra: 'Om Ang Angarakaya Namah (108×)',
+    },
+  },
+  {
+    a: 'Moon', b: 'Rahu', name: 'Grahan Yoga (Mo + Ra)',
+    remedy: 'White rice, coconut, and milk; serve clean drinking water.',
+    day: 'Monday', priority: 'high',
+    detail: {
+      exactItems: '1.25 kg white rice, 1 whole dry coconut, and 1 L fresh milk or clean water.',
+      timing: 'Monday morning (Chandra Hora).',
+      recipient: 'Elderly women, travelers needing water, or community kitchens.',
+      procedure: 'Give calmly without multitasking. Prioritize steady sleep schedules and avoiding late-night overthinking.',
+      precaution: 'Avoid intoxicating substances, which strongly amplify Moon–Rahu restlessness.',
+      mantra: 'Om Som Somaya Namah (108×)',
+    },
+  },
+  {
+    a: 'Moon', b: 'Ketu', name: 'Grahan Yoga (Mo + Ke)',
+    remedy: 'Multi-colored blanket, white rice, or milk to charitable shelters.',
+    day: 'Monday', priority: 'high',
+    detail: {
+      exactItems: '1 clean black-and-white/multi-colored blanket, 1 kg white rice, and milk.',
+      timing: 'Monday morning or dusk.',
+      recipient: 'Shelters, orphanages, or stray animal care.',
+      procedure: 'Offer anonymously with gratitude; grounding routines (walking barefoot on grass, journaling) help stabilize Mo+Ke sensitivity.',
+      precaution: 'Avoid isolation when overwhelmed; stay connected with trusted family.',
+      mantra: 'Om Som Somaya Namah (108×) + Om Kem Ketave Namah (108×)',
+    },
+  },
+  {
+    a: 'Sun', b: 'Rahu', name: 'Surya-Grahan Yoga (Su + Ra)',
+    remedy: 'Wheat, jaggery, and copper; assist elders with basic healthcare.',
+    day: 'Sunday', priority: 'high',
+    detail: {
+      exactItems: '1.25 kg wheat, 500 g jaggery, and a small copper tumbler or eye-care/medical donation.',
+      timing: 'Sunday morning shortly after sunrise.',
+      recipient: 'Elders, eye clinics, or temple kitchens.',
+      procedure: 'Offer fresh water to the rising Sun (Surya Arghya) in a clean copper vessel daily when practical.',
+      precaution: 'Avoid arrogant speech or shortcuts that compromise personal integrity.',
+      mantra: 'Om Adityaya Namah (108×)',
+    },
+  },
+  {
+    a: 'Sun', b: 'Saturn', name: 'Surya-Shani Conjunction (Su + Sa)',
+    remedy: 'Wheat on Sunday and black sesame/mustard oil on Saturday.',
+    day: 'Sat / Sun', priority: 'high',
+    detail: {
+      exactItems: 'Saturday: 500 g black sesame + 250 ml mustard oil. Sunday: 1.25 kg wheat + 250 g jaggery.',
+      timing: 'Saturday evening after sunset; Sunday morning after sunrise.',
+      recipient: 'Manual workers on Saturday; elderly persons/kitchens on Sunday.',
+      procedure: 'Balance authority with patience; respect both father-figures and those who serve beneath you.',
+      precaution: 'Do not mix Saturday and Sunday donation items into one bundle; give them on their separate days.',
+      mantra: 'Om Suryaya Namah (108×) on Sun · Om Sham Shanicharaya Namah (108×) on Sat',
+    },
+  },
+  {
+    a: 'Mars', b: 'Saturn', name: 'Dwandwa Yoga (Ma + Sa)',
+    remedy: 'Red lentils or warm meals to manual workers; cultivate calm pacing.',
+    day: 'Tue / Sat', priority: 'medium',
+    detail: {
+      exactItems: '500 g–1 kg masoor dal on Tuesday, or warm simple vegetarian meals on Saturday.',
+      timing: 'Tuesday morning or Saturday evening.',
+      recipient: 'Construction/manual laborers or emergency relief kitchens.',
+      procedure: 'Steady, patient effort resolves the Mars (speed) vs Saturn (delay) friction.',
+      precaution: 'Avoid rushing with machinery, vehicles, or sharp tools while angry.',
+      mantra: 'Om Kram Krim Kraum Sah Bhaumaya Namah (108×)',
+    },
+  },
+  {
+    a: 'Moon', b: 'Saturn', name: 'Vish Yoga (Mo + Sa)',
+    remedy: 'Milk/rice on Monday and warm dark clothing or sesame on Saturday.',
+    day: 'Mon / Sat', priority: 'high',
+    detail: {
+      exactItems: 'Monday: 1 kg white rice + 500 ml milk. Saturday: 500 g black sesame or dark warm blanket/socks.',
+      timing: 'Monday morning; Saturday evening.',
+      recipient: 'Community kitchens on Monday; elderly/homeless shelters on Saturday.',
+      procedure: 'Maintain warm, regular meal and sleep times to counter emotional heaviness.',
+      precaution: 'Avoid skipping meals, cold damp food at night, and dwelling on past regrets.',
+      mantra: 'Om Namah Shivaya (108×)',
+    },
+  },
+  {
+    a: 'Venus', b: 'Saturn', name: 'Shukra-Shani Amalgamation (Ve + Sa)',
+    remedy: 'White cotton cloth or food on Friday and mustard oil/iron on Saturday.',
+    day: 'Fri / Sat', priority: 'medium',
+    detail: {
+      exactItems: 'Friday: 1 kg white rice or clean white cotton cloth/soap. Saturday: 250 ml mustard oil or simple iron utensil.',
+      timing: 'Friday morning; Saturday evening.',
+      recipient: 'Women in need on Friday; service/sanitation workers on Saturday.',
+      procedure: 'Practice loyalty, patience, and simplicity in relationships and creative commitments.',
+      precaution: 'Do not donate torn/stained clothing; keep items fresh and dignified.',
+      mantra: 'Om Shum Shukraya Namah (108×) · Om Sham Shanicharaya Namah (108×)',
+    },
+  },
+  {
+    a: 'Mercury', b: 'Rahu', name: 'Jada / Tech-Intellect Yoga (Me + Ra)',
+    remedy: 'Green moong dal, stationery, and books for underprivileged students.',
+    day: 'Wednesday', priority: 'medium',
+    detail: {
+      exactItems: '500 g–1.25 kg whole green moong dal, notebooks, geometry kits, or pens.',
+      timing: 'Wednesday morning (Budha Hora).',
+      recipient: 'Students, community schools, or public libraries.',
+      procedure: 'Double-check contracts and written details; keep communication factual rather than impulsive.',
+      precaution: 'Avoid spreading rumors or giving unusable/broken stationery.',
+      mantra: 'Om Bum Budhaya Namah (108×)',
+    },
+  },
 ];
 
 export function computeDaanRecommendations(chart: ChartData): DaanRecommendation[] {
@@ -368,13 +611,18 @@ export function computeDaanRecommendations(chart: ChartData): DaanRecommendation
   const profile = NAKSHATRA_PROFILES[moon.nakshatra];
 
   // 1. Janma Nakshatra Daan
-  if (profile) {
+  if (profile && PLANET_DAAN[moon.nakLord]) {
+    const base = PLANET_DAAN[moon.nakLord];
     recs.push({
       category: 'Janma Nakshatra',
-      trigger: `${moon.nakshatra} (Lord: ${moon.nakLord})`,
+      trigger: `${moon.nakshatra} (Pada ${moon.pada} · Lord: ${moon.nakLord})`,
       remedy: profile.baseDaan,
-      day: PLANET_DAAN[moon.nakLord]?.day ?? 'Monday',
+      day: base.day,
       priority: profile.birthDosh.severity === 'significant' ? 'high' : 'standard',
+      details: {
+        ...base.detail,
+        why: `Your birth Moon occupies ${moon.nakshatra} Nakshatra (Pada ${moon.pada}), ruled by ${moon.nakLord}. ${profile.birthDosh.name} (${profile.birthDosh.severity}) applies by birth default.`,
+      },
     });
   }
 
@@ -385,14 +633,18 @@ export function computeDaanRecommendations(chart: ChartData): DaanRecommendation
     const isDusthana = [6, 8, 12].includes(ascLordPlanet.house);
     recs.push({
       category: 'Lagna & Lagna Lord',
-      trigger: `${chart.ascendant.signName} Lagna → Lord ${ascLord} in H${ascLordPlanet.house}${isDusthana ? ' (Dusthana)' : ''}`,
+      trigger: `${chart.ascendant.signName} Lagna → ${ascLord} in H${ascLordPlanet.house}${isDusthana ? ' (Dusthana)' : ''}`,
       remedy: PLANET_DAAN[ascLord].item,
       day: PLANET_DAAN[ascLord].day,
       priority: isDusthana ? 'high' : 'standard',
+      details: {
+        ...PLANET_DAAN[ascLord].detail,
+        why: `${chart.ascendant.signName} Lagna is ruled by ${ascLord}, placed in ${ascLordPlanet.signName} (House ${ascLordPlanet.house} at ${ascLordPlanet.dms}). ${isDusthana ? 'Because it sits in a Dusthana (6/8/12) house, traditional pacification/service helps stabilize health and direction.' : 'Because it is not in a Dusthana, keep charity moderate and focused on gratitude rather than weakening the Lagna lord.'}`,
+      },
     });
   }
 
-  // 3. Planets in Dusthana Houses (6, 8, 12) or Debilitated / Combust
+  // 3. Planets in Dusthana Houses (6, 8, 12) or Debilitated
   const navagrahas = chart.planets.filter((p) => p.group === 'Navagraha');
   for (const p of navagrahas) {
     if (p.dignity === 'Debilitated' && PLANET_DAAN[p.id]) {
@@ -402,6 +654,10 @@ export function computeDaanRecommendations(chart: ChartData): DaanRecommendation
         remedy: PLANET_DAAN[p.id].item,
         day: PLANET_DAAN[p.id].day,
         priority: 'high',
+        details: {
+          ...PLANET_DAAN[p.id].detail,
+          why: `${p.id} sits at ${p.dms} in ${p.signName} (House ${p.house}), its classical sign of debilitation (Neecha). Regular, modest Daan paired with disciplined conduct softens Neecha friction.`,
+        },
       });
     } else if ([6, 8, 12].includes(p.house) && PLANET_DAAN[p.id]) {
       recs.push({
@@ -410,6 +666,10 @@ export function computeDaanRecommendations(chart: ChartData): DaanRecommendation
         remedy: PLANET_DAAN[p.id].item,
         day: PLANET_DAAN[p.id].day,
         priority: 'medium',
+        details: {
+          ...PLANET_DAAN[p.id].detail,
+          why: `${p.id} occupies House ${p.house} (${p.signName}, ruled by ${p.signLord}) at ${p.dms}. Classical Jyotish associates Houses 6, 8, and 12 with service, transformation, and letting go — making targeted Daan effective here.`,
+        },
       });
     }
   }
@@ -420,17 +680,21 @@ export function computeDaanRecommendations(chart: ChartData): DaanRecommendation
     const pb = navagrahas.find((p) => p.id === rule.b);
     if (pa && pb && pa.signIdx === pb.signIdx) {
       const sign = SIGNS[pa.signIdx].name;
+      const orb = Math.abs(pa.degInSign - pb.degInSign).toFixed(2);
       recs.push({
         category: 'Planetary Amalgamation',
         trigger: `${rule.name} in ${sign} (H${pa.house})`,
         remedy: rule.remedy,
         day: rule.day,
         priority: rule.priority,
+        details: {
+          ...rule.detail,
+          why: `${pa.id} (${pa.dms}) and ${pb.id} (${pb.dms}) are conjunct in ${sign} (House ${pa.house}) with an orb of ${orb}°. Closer orbs (< 8°) produce stronger mutual influence and benefit most from consistent remedy.`,
+        },
       });
     }
   }
 
-  // Sort high priority first
   const rank = { high: 0, medium: 1, standard: 2 };
   return recs.sort((a, b) => rank[a.priority] - rank[b.priority]);
 }

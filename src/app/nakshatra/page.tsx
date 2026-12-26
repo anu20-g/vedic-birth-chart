@@ -1,12 +1,14 @@
 'use client';
 
-import React, { useMemo } from 'react';
+import React, { useMemo, useState } from 'react';
+import { motion, AnimatePresence } from 'framer-motion';
 import { useChart } from '@/components/ChartContext';
 import { PageMotion } from '@/components/PageMotion';
 import { NAKSHATRA_PROFILES, computeDaanRecommendations } from '@/lib/nakshatraProfile';
 
 export default function NakshatraPage() {
   const { chart } = useChart();
+  const [expandedIdx, setExpandedIdx] = useState<number | null>(0);
 
   const moon = chart?.planets.find((p) => p.id === 'Moon');
   const profile = moon ? NAKSHATRA_PROFILES[moon.nakshatra] : null;
@@ -134,33 +136,108 @@ export default function NakshatraPage() {
           <span className="font-mono text-xs text-stone">{daanList.length} remedies derived from chart</span>
         </div>
 
-        <div className="overflow-x-auto border border-rule bg-[#FAF6EE]">
-          <table className="ledger-table">
-            <thead>
-              <tr>
-                <th>Priority</th>
-                <th>Category</th>
-                <th>Chart Basis (Trigger)</th>
-                <th>Recommended Daan</th>
-                <th>Preferred Day</th>
-              </tr>
-            </thead>
-            <tbody>
-              {daanList.map((d, i) => (
-                <tr key={`${d.category}-${i}`}>
-                  <td className="font-mono text-[11px] uppercase font-bold">
-                    <span className={d.priority === 'high' ? 'text-vermilion' : d.priority === 'medium' ? 'text-brass' : 'text-teal'}>
+        <div className="divide-y divide-rule border border-rule bg-[#FAF6EE]">
+          {daanList.map((d, i) => {
+            const isOpen = expandedIdx === i;
+            return (
+              <div key={`${d.category}-${i}`} className="transition-colors hover:bg-paper/60">
+                <div className="grid grid-cols-1 md:grid-cols-12 gap-3 p-4 items-center">
+                  <div className="md:col-span-2 flex md:flex-col gap-2 md:gap-0.5 items-baseline">
+                    <span className={`font-mono text-[10px] uppercase font-bold tracking-wider ${d.priority === 'high' ? 'text-vermilion' : d.priority === 'medium' ? 'text-brass' : 'text-teal'}`}>
                       {d.priority}
                     </span>
-                  </td>
-                  <td className="font-medium text-ink">{d.category}</td>
-                  <td className="text-umber whitespace-normal min-w-[200px]">{d.trigger}</td>
-                  <td className="text-ink whitespace-normal min-w-[240px]">{d.remedy}</td>
-                  <td className="font-mono text-xs text-umber">{d.day}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
+                    <span className="text-xs font-semibold text-ink">{d.category}</span>
+                  </div>
+
+                  <div className="md:col-span-3 text-xs text-umber leading-snug">
+                    {d.trigger}
+                  </div>
+
+                  <div className="md:col-span-4 text-sm text-ink leading-snug">
+                    {d.remedy}
+                  </div>
+
+                  <div className="md:col-span-3 flex items-center justify-between md:justify-end gap-3">
+                    <span className="font-mono text-xs text-umber">{d.day}</span>
+                    <button
+                      type="button"
+                      onClick={() => setExpandedIdx(isOpen ? null : i)}
+                      className={`border px-2.5 py-1 text-[11px] font-mono font-semibold whitespace-nowrap transition-colors ${
+                        isOpen
+                          ? 'border-ink bg-ink text-parchment'
+                          : 'border-vermilion/60 text-vermilion hover:bg-vermilionSoft'
+                      }`}
+                    >
+                      {isOpen ? 'Hide details' : 'Read more →'}
+                    </button>
+                  </div>
+                </div>
+
+                <AnimatePresence initial={false}>
+                  {isOpen && (
+                    <motion.div
+                      initial={{ opacity: 0, height: 0 }}
+                      animate={{ opacity: 1, height: 'auto' }}
+                      exit={{ opacity: 0, height: 0 }}
+                      transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] }}
+                      className="overflow-hidden border-t border-rule bg-paper"
+                    >
+                      <div className="p-4 sm:p-5 grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 text-xs leading-relaxed">
+                        <div className="md:col-span-2 lg:col-span-3 pb-3 border-b border-rule/80">
+                          <span className="block text-[10px] font-mono uppercase tracking-[0.12em] text-vermilion font-semibold mb-1">
+                            Exact Chart Basis (Why Recommended)
+                          </span>
+                          <p className="text-ink text-sm">{d.details.why}</p>
+                        </div>
+
+                        <div>
+                          <span className="block text-[10px] font-mono uppercase tracking-[0.12em] text-stone font-semibold mb-1">
+                            Exact Items &amp; Quantity
+                          </span>
+                          <p className="text-ink">{d.details.exactItems}</p>
+                        </div>
+
+                        <div>
+                          <span className="block text-[10px] font-mono uppercase tracking-[0.12em] text-stone font-semibold mb-1">
+                            Optimal Day &amp; Timing (Hora)
+                          </span>
+                          <p className="text-ink">{d.details.timing}</p>
+                        </div>
+
+                        <div>
+                          <span className="block text-[10px] font-mono uppercase tracking-[0.12em] text-stone font-semibold mb-1">
+                            Proper Recipient (Patra)
+                          </span>
+                          <p className="text-ink">{d.details.recipient}</p>
+                        </div>
+
+                        <div>
+                          <span className="block text-[10px] font-mono uppercase tracking-[0.12em] text-stone font-semibold mb-1">
+                            Method &amp; Sankalpa
+                          </span>
+                          <p className="text-ink">{d.details.procedure}</p>
+                        </div>
+
+                        <div>
+                          <span className="block text-[10px] font-mono uppercase tracking-[0.12em] text-vermilion font-semibold mb-1">
+                            Precautions (What Not to Do)
+                          </span>
+                          <p className="text-ink">{d.details.precaution}</p>
+                        </div>
+
+                        <div>
+                          <span className="block text-[10px] font-mono uppercase tracking-[0.12em] text-teal font-semibold mb-1">
+                            Traditional Japa Mantra
+                          </span>
+                          <p className="font-mono text-ink bg-[#FAF6EE] border border-rule px-2.5 py-1.5">{d.details.mantra}</p>
+                        </div>
+                      </div>
+                    </motion.div>
+                  )}
+                </AnimatePresence>
+              </div>
+            );
+          })}
         </div>
 
         <p className="mt-3 text-[11px] text-stone">
