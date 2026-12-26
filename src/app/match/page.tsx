@@ -18,7 +18,6 @@ import {
   searchPlaces,
 } from '@/lib/locations';
 
-// SHA-256 digest of the configured access passphrase (checked client-side via Web Crypto API)
 const PASS_SHA256 = 'ad1ca353a5391dfa5e4c32fe6047c8913ecb0212467eb98d6b9fdb17dfd0ee48';
 const UNLOCK_KEY = 'jyotish_match_unlocked_v1';
 
@@ -34,8 +33,8 @@ export default function MatchPage() {
   const [unlocked, setUnlocked] = useState(false);
   const [pwInput, setPwInput] = useState('');
   const [pwError, setPwError] = useState<string | null>(null);
+  const [plateView, setPlateView] = useState<'D1' | 'D9'>('D1');
 
-  // Candidate B state
   const [bName, setBName] = useState('');
   const [bGender, setBGender] = useState<'male' | 'female' | 'other'>(inputA.gender === 'male' ? 'female' : 'male');
   const [bDob, setBDob] = useState('2001-05-14');
@@ -51,11 +50,7 @@ export default function MatchPage() {
   const wrapRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
-    try {
-      if (sessionStorage.getItem(UNLOCK_KEY) === '1') setUnlocked(true);
-    } catch {
-      // ignore
-    }
+    try { if (sessionStorage.getItem(UNLOCK_KEY) === '1') setUnlocked(true); } catch { /* ignore */ }
   }, []);
 
   useEffect(() => {
@@ -110,8 +105,7 @@ export default function MatchPage() {
     if (!bDob || off === null) return null;
     return calculateChart({
       utcDate: localToUtcDate(bDob, bTob || '12:00:00', off),
-      lat: bLat,
-      lon: bLon,
+      lat: bLat, lon: bLon,
       ayanamsaSystem: inputA.ayanamsaSystem,
       nodeMode: inputA.nodeMode,
       houseSystem: inputA.houseSystem,
@@ -134,7 +128,7 @@ export default function MatchPage() {
             Marriage &amp; Love Compatibility
           </h1>
           <p className="text-xs text-umber mt-2 leading-relaxed">
-            Enter the access password to unlock Ashtakoota Guna Milan (36 pts), Manglik check, love synastry timing, love languages, and partner guidance.
+            Enter the access password to unlock the full synastry dossier: Ashtakoota (36 pts), D9 Navamsha, Jaimini AK/DK/UL/AL, Dosha Audit, Cross-Aspects, House Overlays, Love Languages, Playbooks, Timing, and Guidance.
           </p>
 
           <form onSubmit={handleUnlock} className="mt-5 space-y-4">
@@ -170,16 +164,18 @@ export default function MatchPage() {
   const d1Def = VARGA_LIST.find((v) => v.key === 'D1')!;
   const d1A = buildVargaChart(chartA, d1Def);
   const d1B = buildVargaChart(chartB, d1Def);
+  const activeA = plateView === 'D1' ? d1A : report.d9Summary.d9A;
+  const activeB = plateView === 'D1' ? d1B : report.d9Summary.d9B;
 
   return (
     <PageMotion>
       <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 pb-5 border-b border-ink">
         <div>
           <p className="text-[10px] font-mono uppercase tracking-[0.14em] text-vermilion">
-            Private Folio · Ashtakoota · Synastry · Love Languages
+            Private Dossier · Ashtakoota · D9 · Jaimini · Synastry · Timing
           </p>
           <h1 className="font-serif text-3xl sm:text-4xl font-semibold text-ink mt-1">
-            Marriage Matching &amp; Love Compatibility
+            Marriage Matching &amp; Love Compatibility Dossier
           </h1>
         </div>
         <button
@@ -191,10 +187,10 @@ export default function MatchPage() {
         </button>
       </div>
 
-      {/* Candidate A summary & Candidate B form */}
+      {/* Candidate A + Candidate B Inputs */}
       <section className="grid grid-cols-1 lg:grid-cols-12 gap-5 mt-6 pb-6 border-b border-rule">
         <div className="lg:col-span-4 bg-paper border border-rule p-4">
-          <p className="text-[10px] font-mono uppercase tracking-[0.12em] text-stone">Candidate A (Loaded Birth Chart)</p>
+          <p className="text-[10px] font-mono uppercase tracking-[0.12em] text-stone">Candidate A (Loaded Chart)</p>
           <h2 className="font-serif text-2xl font-semibold text-ink mt-0.5">
             {inputA.name || 'Candidate A'} <span className="text-sm font-mono font-normal text-stone capitalize">({inputA.gender})</span>
           </h2>
@@ -250,178 +246,348 @@ export default function MatchPage() {
               </div>
             )}
           </div>
+          <p className="font-mono text-[10px] text-stone mt-1.5 tabular-nums">
+            Fix: {bLat.toFixed(6)}°, {bLon.toFixed(6)}° · {bTz} (UTC{bOffset})
+          </p>
         </div>
       </section>
 
-      {/* Overall Score & Love Potential */}
-      <section className="grid grid-cols-1 md:grid-cols-3 gap-5 mt-6">
-        <div className="bg-paper border border-ink p-5">
-          <p className="text-[10px] font-mono uppercase tracking-[0.12em] text-stone">Ashtakoota Guna Milan</p>
-          <p className="font-serif text-4xl font-semibold text-vermilion mt-1 tabular-nums">
-            {report.totalScore} <span className="text-xl text-stone font-normal">/ 36</span>
-          </p>
-          <p className="font-mono text-xs font-semibold text-ink mt-1">{report.verdict}</p>
+      {/* 1. Headline Verdict & 5-Domain Computed Scorecards */}
+      <section className="grid grid-cols-1 lg:grid-cols-12 gap-5 mt-6">
+        <div className="lg:col-span-4 bg-paper border border-ink p-5 flex flex-col justify-between">
+          <div>
+            <p className="text-[10px] font-mono uppercase tracking-[0.12em] text-stone">Ashtakoota Guna Milan</p>
+            <p className="font-serif text-5xl font-semibold text-vermilion mt-1 tabular-nums">
+              {report.totalScore} <span className="text-2xl text-stone font-normal">/ 36</span>
+            </p>
+            <p className="font-mono text-xs font-bold text-ink mt-1">{report.verdict}</p>
+            <div className="w-full h-2.5 border border-ink bg-[#FAF6EE] mt-3 overflow-hidden">
+              <div style={{ width: `${(report.totalScore / 36) * 100}%` }} className="h-full bg-vermilion" />
+            </div>
+          </div>
+          <div className="mt-4 pt-3 border-t border-rule">
+            <p className="text-[10px] font-mono uppercase tracking-[0.12em] text-teal font-bold">Will They Fall in Love?</p>
+            <p className="font-serif text-xl font-semibold text-ink mt-0.5">{report.lovePotential}</p>
+            <p className="text-xs text-umber mt-1 leading-snug">{report.loveSummary}</p>
+          </div>
         </div>
 
-        <div className="bg-paper border border-teal p-5">
-          <p className="text-[10px] font-mono uppercase tracking-[0.12em] text-teal">Will They Fall in Love?</p>
-          <p className="font-serif text-2xl font-semibold text-ink mt-1">{report.lovePotential}</p>
-          <p className="text-xs text-umber mt-1 leading-snug">{report.loveSummary}</p>
+        <div className="lg:col-span-8 bg-[#FAF6EE] border border-rule p-5">
+          <p className="text-[10px] font-mono uppercase tracking-[0.12em] text-stone mb-3">
+            5-Domain Compatibility Breakdown (Derived from Kootas, D9, Jaimini &amp; Aspects)
+          </p>
+          <div className="space-y-3.5">
+            {report.domainScores.map((ds) => (
+              <div key={ds.domain}>
+                <div className="flex justify-between items-baseline text-xs mb-1">
+                  <span>
+                    <strong className="text-ink">{ds.domain}</strong>
+                    <span className="ml-2 font-mono text-[10px] text-stone">{ds.basis}</span>
+                  </span>
+                  <span className="font-mono font-bold tabular-nums text-ink">{ds.score}%</span>
+                </div>
+                <div className="w-full h-2 bg-paper border border-rule overflow-hidden">
+                  <div
+                    style={{ width: `${ds.score}%` }}
+                    className={`h-full ${ds.score >= 70 ? 'bg-teal' : ds.score >= 48 ? 'bg-brass' : 'bg-vermilion'}`}
+                  />
+                </div>
+                <p className="text-[11px] text-umber mt-0.5">{ds.summary}</p>
+              </div>
+            ))}
+          </div>
+        </div>
+      </section>
+
+      {/* 2. Classical Dosha Audit Matrix */}
+      <section className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 mt-6">
+        {report.doshaAudits.map((da) => (
+          <div
+            key={da.name}
+            className={`border-l-2 border-t border-r border-b border-rule p-3.5 bg-[#FAF6EE] ${
+              da.tone === 'teal' ? 'border-l-teal' : da.tone === 'brass' ? 'border-l-brass' : 'border-l-vermilion'
+            }`}
+          >
+            <span className="text-[10px] font-mono uppercase tracking-wider text-stone">{da.name}</span>
+            <p className={`font-serif text-xl font-semibold mt-0.5 ${da.tone === 'teal' ? 'text-teal' : da.tone === 'brass' ? 'text-brass' : 'text-vermilion'}`}>
+              {da.status}
+            </p>
+            <p className="text-xs text-umber mt-1 leading-snug">{da.detail}</p>
+          </div>
+        ))}
+      </section>
+      <p className="text-[11px] font-mono text-stone mt-2">
+        Manglik Check — A: {report.manglikA.note} · B: {report.manglikB.note}
+      </p>
+
+      {/* 3. Side-by-Side D1 Rashi & D9 Navamsha Comparison */}
+      <section className="mt-10 pt-6 border-t border-ink">
+        <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
+          <div>
+            <h2 className="font-serif text-2xl sm:text-3xl font-semibold text-ink">
+              Natal (D1) &amp; Soul / Marriage (D9 Navamsha) Plates
+            </h2>
+            <p className="text-xs text-umber mt-0.5">
+              Vargottama (same sign in D1 &amp; D9) — A: <strong>{report.d9Summary.vargottamaA.join(', ') || 'None'}</strong> · B: <strong>{report.d9Summary.vargottamaB.join(', ') || 'None'}</strong>
+            </p>
+          </div>
+          <div className="flex border border-ink text-xs font-mono font-semibold">
+            <button type="button" onClick={() => setPlateView('D1')} className={`px-3 py-1.5 ${plateView === 'D1' ? 'bg-ink text-parchment' : 'text-umber hover:bg-paper'}`}>
+              D1 Rashi
+            </button>
+            <button type="button" onClick={() => setPlateView('D9')} className={`px-3 py-1.5 ${plateView === 'D9' ? 'bg-ink text-parchment' : 'text-umber hover:bg-paper'}`}>
+              D9 Navamsha
+            </button>
+          </div>
+        </div>
+
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+          <div className="bg-paper border border-rule p-4">
+            <div className="flex justify-between items-baseline mb-2 pb-1.5 border-b border-rule">
+              <h3 className="font-serif text-xl font-semibold">{inputA.name || 'Candidate A'} · {plateView}</h3>
+              <span className="font-mono text-xs text-stone">As {activeA.ascSignName}</span>
+            </div>
+            <KundliSVG varga={activeA} style={chartStyle} showOuter={showOuter} />
+          </div>
+          <div className="bg-paper border border-rule p-4">
+            <div className="flex justify-between items-baseline mb-2 pb-1.5 border-b border-rule">
+              <h3 className="font-serif text-xl font-semibold">{bName || 'Candidate B'} · {plateView}</h3>
+              <span className="font-mono text-xs text-stone">As {activeB.ascSignName}</span>
+            </div>
+            <KundliSVG varga={activeB} style={chartStyle} showOuter={showOuter} />
+          </div>
+        </div>
+        <div className="mt-3 bg-[#FAF6EE] border border-rule p-3 text-xs text-umber space-y-1">
+          {report.d9Summary.d9Notes.map((n) => <p key={n}>• {n}</p>)}
+        </div>
+      </section>
+
+      {/* 4. Jaimini Marriage Locks (AK, DK, UL, AL) */}
+      <section className="mt-10 pt-6 border-t border-ink">
+        <h2 className="font-serif text-2xl sm:text-3xl font-semibold text-ink mb-3">
+          Jaimini Marriage Locks (AK, DK, Upapada &amp; Arudha Lagna)
+        </h2>
+        <div className="overflow-x-auto border border-rule bg-[#FAF6EE]">
+          <table className="ledger-table">
+            <thead>
+              <tr>
+                <th>Indicator</th>
+                <th>Meaning</th>
+                <th>{inputA.name || 'Candidate A'}</th>
+                <th>{bName || 'Candidate B'}</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr><td className="font-mono font-bold text-vermilion">AK</td><td className="text-stone">Atmakaraka (Soul Axis)</td><td className="font-mono">{report.jaiminiMatch.akA}</td><td className="font-mono">{report.jaiminiMatch.akB}</td></tr>
+              <tr><td className="font-mono font-bold text-teal">DK</td><td className="text-stone">Darakaraka (Spouse Significator)</td><td className="font-mono">{report.jaiminiMatch.dkA}</td><td className="font-mono">{report.jaiminiMatch.dkB}</td></tr>
+              <tr><td className="font-mono font-bold text-brass">UL</td><td className="text-stone">Upapada Lagna (Marriage Institution)</td><td className="font-mono">{report.jaiminiMatch.ulA}</td><td className="font-mono">{report.jaiminiMatch.ulB}</td></tr>
+              <tr><td className="font-mono font-bold text-ink">AL</td><td className="text-stone">Arudha Lagna (Social Perception)</td><td className="font-mono">{report.jaiminiMatch.alA}</td><td className="font-mono">{report.jaiminiMatch.alB}</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div className="mt-3 border-l-2 border-teal bg-tealSoft/50 border-t border-r border-b border-rule p-3.5 text-xs space-y-1">
+          {report.jaiminiMatch.crossLinks.map((cl) => <p key={cl}>• {cl}</p>)}
+        </div>
+      </section>
+
+      {/* 5. Elemental & Modality Balance */}
+      <section className="mt-10 pt-6 border-t border-ink grid grid-cols-1 md:grid-cols-2 gap-6">
+        <div className="bg-paper border border-rule p-5">
+          <h3 className="font-serif text-xl font-semibold text-ink pb-2 border-b border-rule mb-3">
+            Elemental Balance (Navagraha Counts)
+          </h3>
+          {(['Fire', 'Earth', 'Air', 'Water'] as const).map((el) => (
+            <div key={el} className="mb-3 last:mb-0 text-xs">
+              <div className="flex justify-between font-mono mb-1">
+                <span>{el}</span>
+                <span>A: {report.elementA.elements[el]} · B: {report.elementB.elements[el]}</span>
+              </div>
+              <div className="grid grid-cols-2 gap-1.5">
+                <div className="h-2 bg-[#FAF6EE] border border-rule"><div style={{ width: `${(report.elementA.elements[el] / 9) * 100}%` }} className="h-full bg-vermilion" /></div>
+                <div className="h-2 bg-[#FAF6EE] border border-rule"><div style={{ width: `${(report.elementB.elements[el] / 9) * 100}%` }} className="h-full bg-teal" /></div>
+              </div>
+            </div>
+          ))}
         </div>
 
         <div className="bg-paper border border-rule p-5">
-          <p className="text-[10px] font-mono uppercase tracking-[0.12em] text-brass">Manglik (Kuja Dosh)</p>
-          <p className="text-xs text-ink mt-1.5"><strong>A:</strong> {report.manglikA.note}</p>
-          <p className="text-xs text-ink mt-1"><strong>B:</strong> {report.manglikB.note}</p>
-          <p className="font-mono text-[11px] text-umber mt-2">{report.manglikSummary}</p>
+          <h3 className="font-serif text-xl font-semibold text-ink pb-2 border-b border-rule mb-3">
+            Modality Pace (Chara · Sthira · Dwiswabhava)
+          </h3>
+          {(['Movable', 'Fixed', 'Dual'] as const).map((mod) => (
+            <div key={mod} className="mb-3 last:mb-0 text-xs">
+              <div className="flex justify-between font-mono mb-1">
+                <span>{mod}</span>
+                <span>A: {report.elementA.modalities[mod]} · B: {report.elementB.modalities[mod]}</span>
+              </div>
+              <div className="grid grid-cols-2 gap-1.5">
+                <div className="h-2 bg-[#FAF6EE] border border-rule"><div style={{ width: `${(report.elementA.modalities[mod] / 9) * 100}%` }} className="h-full bg-vermilion" /></div>
+                <div className="h-2 bg-[#FAF6EE] border border-rule"><div style={{ width: `${(report.elementB.modalities[mod] / 9) * 100}%` }} className="h-full bg-teal" /></div>
+              </div>
+            </div>
+          ))}
+          <p className="text-[11px] font-mono text-stone mt-3">Red bar = Candidate A · Teal bar = Candidate B</p>
         </div>
       </section>
 
-      {/* Synastry Sparks */}
-      {report.synastryPoints.length > 0 && (
-        <div className="mt-5 border-l-2 border-teal bg-tealSoft/50 border-t border-r border-b border-rule p-4">
-          <p className="text-[10px] font-mono uppercase tracking-[0.12em] text-teal font-bold mb-1.5">
-            Direct Romantic Synastry Signals
-          </p>
-          <ul className="space-y-1 text-sm text-ink list-disc list-inside">
-            {report.synastryPoints.map((pt) => <li key={pt}>{pt}</li>)}
-          </ul>
+      {/* 6. Cross-Chart Angular Aspects & House Overlays */}
+      <section className="mt-10 pt-6 border-t border-ink space-y-6">
+        <div>
+          <h2 className="font-serif text-2xl sm:text-3xl font-semibold text-ink mb-3">
+            Cross-Chart Angular Synastry Aspects ({report.synastryAspects.length})
+          </h2>
+          {report.synastryAspects.length === 0 ? (
+            <p className="text-xs text-stone border border-rule bg-paper p-4">No tight classical orb aspects between key romantic planets.</p>
+          ) : (
+            <div className="overflow-x-auto border border-rule bg-[#FAF6EE]">
+              <table className="ledger-table">
+                <thead>
+                  <tr>
+                    <th>Aspect Pair</th>
+                    <th>Angle</th>
+                    <th>Orb</th>
+                    <th>Interpretation</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {report.synastryAspects.map((a, i) => (
+                    <tr key={`${a.pair}-${i}`}>
+                      <td className={`font-mono font-semibold ${a.tone === 'teal' ? 'text-teal' : a.tone === 'brass' ? 'text-brass' : 'text-vermilion'}`}>{a.pair}</td>
+                      <td className="font-mono tabular-nums">{a.angle.toFixed(1)}°</td>
+                      <td className="font-mono tabular-nums">{a.orb.toFixed(1)}°</td>
+                      <td className="text-umber whitespace-normal min-w-[240px]">{a.meaning}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
         </div>
-      )}
 
-      {/* Side-by-side D1 charts */}
-      <section className="grid grid-cols-1 md:grid-cols-2 gap-6 mt-6">
-        <div className="bg-paper border border-rule p-4">
-          <div className="flex justify-between items-baseline mb-2 pb-1.5 border-b border-rule">
-            <h3 className="font-serif text-xl font-semibold">{inputA.name || 'Candidate A'} · D1</h3>
-            <span className="font-mono text-xs text-stone">As {d1A.ascSignName}</span>
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+          <div className="overflow-x-auto border border-rule bg-[#FAF6EE]">
+            <div className="px-3.5 py-2 border-b border-rule bg-paper font-serif text-lg font-semibold">
+              {bName || 'Candidate B'}’s Planets inside {inputA.name || 'Candidate A'}’s Houses
+            </div>
+            <table className="ledger-table">
+              <thead><tr><th>Planet</th><th>House</th><th>Effect</th></tr></thead>
+              <tbody>
+                {report.bInAHouses.map((ov) => (
+                  <tr key={ov.planet}>
+                    <td className="font-semibold" style={{ color: ov.inkColor }}>{ov.symbol} {ov.planet}</td>
+                    <td className="font-mono font-bold">H{ov.inHouse}</td>
+                    <td className="text-umber whitespace-normal min-w-[190px]">{ov.meaning}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
           </div>
-          <KundliSVG varga={d1A} style={chartStyle} showOuter={showOuter} />
-        </div>
-        <div className="bg-paper border border-rule p-4">
-          <div className="flex justify-between items-baseline mb-2 pb-1.5 border-b border-rule">
-            <h3 className="font-serif text-xl font-semibold">{bName || 'Candidate B'} · D1</h3>
-            <span className="font-mono text-xs text-stone">As {d1B.ascSignName}</span>
+
+          <div className="overflow-x-auto border border-rule bg-[#FAF6EE]">
+            <div className="px-3.5 py-2 border-b border-rule bg-paper font-serif text-lg font-semibold">
+              {inputA.name || 'Candidate A'}’s Planets inside {bName || 'Candidate B'}’s Houses
+            </div>
+            <table className="ledger-table">
+              <thead><tr><th>Planet</th><th>House</th><th>Effect</th></tr></thead>
+              <tbody>
+                {report.aInBHouses.map((ov) => (
+                  <tr key={ov.planet}>
+                    <td className="font-semibold" style={{ color: ov.inkColor }}>{ov.symbol} {ov.planet}</td>
+                    <td className="font-mono font-bold">H{ov.inHouse}</td>
+                    <td className="text-umber whitespace-normal min-w-[190px]">{ov.meaning}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
           </div>
-          <KundliSVG varga={d1B} style={chartStyle} showOuter={showOuter} />
         </div>
       </section>
 
-      {/* Love Languages & How Male / Female Should Behave */}
+      {/* 7. Love Languages + Male & Female Playbooks */}
       <section className="mt-10 pt-6 border-t border-ink">
         <h2 className="font-serif text-2xl sm:text-3xl font-semibold text-ink mb-4">
-          Love Languages &amp; Behavioral Guidance
+          Love Languages &amp; Detailed Partner Playbooks
         </h2>
         <div className="grid grid-cols-1 md:grid-cols-2 gap-5 mb-6">
-          <div className="bg-[#FAF6EE] border border-rule p-5">
-            <p className="text-[10px] font-mono uppercase tracking-[0.12em] text-vermilion font-bold">
-              {inputA.name || 'Candidate A'} ({inputA.gender})
-            </p>
-            <h3 className="font-serif text-2xl font-semibold text-ink mt-1">{report.loveLangA.primary}</h3>
-            <p className="text-xs font-mono text-teal mt-0.5">Secondary: {report.loveLangA.secondary}</p>
-            <p className="text-[11px] font-mono text-stone mt-1">{report.loveLangA.basis}</p>
-            <p className="text-sm text-ink mt-3"><strong>Needs:</strong> {report.loveLangA.needs}</p>
-            <p className="text-xs text-umber mt-1.5"><strong>Avoid:</strong> {report.loveLangA.turnOff}</p>
-          </div>
-
-          <div className="bg-[#FAF6EE] border border-rule p-5">
-            <p className="text-[10px] font-mono uppercase tracking-[0.12em] text-teal font-bold">
-              {bName || 'Candidate B'} ({bGender})
-            </p>
-            <h3 className="font-serif text-2xl font-semibold text-ink mt-1">{report.loveLangB.primary}</h3>
-            <p className="text-xs font-mono text-teal mt-0.5">Secondary: {report.loveLangB.secondary}</p>
-            <p className="text-[11px] font-mono text-stone mt-1">{report.loveLangB.basis}</p>
-            <p className="text-sm text-ink mt-3"><strong>Needs:</strong> {report.loveLangB.needs}</p>
-            <p className="text-xs text-umber mt-1.5"><strong>Avoid:</strong> {report.loveLangB.turnOff}</p>
-          </div>
+          {[
+            { label: `${inputA.name || 'Candidate A'} (${inputA.gender})`, ll: report.loveLangA, accent: 'text-vermilion' },
+            { label: `${bName || 'Candidate B'} (${bGender})`, ll: report.loveLangB, accent: 'text-teal' },
+          ].map(({ label, ll, accent }) => (
+            <div key={label} className="bg-[#FAF6EE] border border-rule p-5">
+              <p className={`text-[10px] font-mono uppercase tracking-[0.12em] font-bold ${accent}`}>{label}</p>
+              <h3 className="font-serif text-2xl font-semibold text-ink mt-1">{ll.primary}</h3>
+              <p className="text-xs font-mono text-teal mt-0.5">Secondary: {ll.secondary}</p>
+              <p className="text-[11px] font-mono text-stone mt-1">{ll.basis}</p>
+              <p className="text-xs text-ink mt-3"><strong>Core Need:</strong> {ll.needs}</p>
+              <p className="text-xs text-umber mt-1.5"><strong>Ideal Date Style:</strong> {ll.bestDateStyle}</p>
+              <p className="text-xs text-vermilion mt-1.5"><strong>Avoid:</strong> {ll.turnOff}</p>
+            </div>
+          ))}
         </div>
 
         <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
-          <div className="bg-paper border-l-2 border-ink border-t border-r border-b border-rule p-5">
-            <h3 className="font-serif text-xl font-semibold text-ink pb-2 border-b border-rule">
-              How the Male Should Behave
-            </h3>
-            <ul className="mt-3 space-y-2 text-sm text-ink list-disc list-inside">
-              {report.maleBehavior.map((tip) => <li key={tip}>{tip}</li>)}
-            </ul>
-          </div>
-
-          <div className="bg-paper border-l-2 border-vermilion border-t border-r border-b border-rule p-5">
-            <h3 className="font-serif text-xl font-semibold text-ink pb-2 border-b border-rule">
-              How the Female Should Behave
-            </h3>
-            <ul className="mt-3 space-y-2 text-sm text-ink list-disc list-inside">
-              {report.femaleBehavior.map((tip) => <li key={tip}>{tip}</li>)}
-            </ul>
-          </div>
+          {[
+            { title: 'How the Male Should Behave (Full Playbook)', pb: report.malePlaybook, border: 'border-l-ink' },
+            { title: 'How the Female Should Behave (Full Playbook)', pb: report.femalePlaybook, border: 'border-l-vermilion' },
+          ].map(({ title, pb, border }) => (
+            <div key={title} className={`bg-paper border-l-2 ${border} border-t border-r border-b border-rule p-5 space-y-2.5 text-xs leading-relaxed`}>
+              <h3 className="font-serif text-xl font-semibold text-ink pb-2 border-b border-rule">{title}</h3>
+              <p><strong>Courtship:</strong> {pb.courtship}</p>
+              <p><strong>Daily Rhythm:</strong> {pb.dailyRhythm}</p>
+              <p><strong>Communication Style:</strong> {pb.mercuryStyle}</p>
+              <p><strong>During Conflict:</strong> {pb.duringConflict}</p>
+              <p><strong>Long-Term Anchor:</strong> {pb.longTerm}</p>
+            </div>
+          ))}
         </div>
       </section>
 
-      {/* If Candidates Are Not Interested in Each Other */}
+      {/* 8. If Candidates Are Not Interested */}
       <section className="mt-10 pt-6 border-t border-ink">
         <div className="mb-4">
-          <p className="text-[10px] font-mono uppercase tracking-[0.14em] text-brass">
-            Respectful Guidance · Mutual Consent First
-          </p>
+          <p className="text-[10px] font-mono uppercase tracking-[0.14em] text-brass">Respectful Guidance · Mutual Consent First</p>
           <h2 className="font-serif text-2xl sm:text-3xl font-semibold text-ink mt-0.5">
             If One or Both Candidates Are Not Interested (What To Do)
           </h2>
         </div>
-
         <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
           <div className="bg-[#FAF6EE] border border-rule p-5">
-            <h3 className="font-serif text-xl font-semibold text-vermilion pb-2 border-b border-rule">
-              Likely Chart Reasons
-            </h3>
-            <ul className="mt-3 space-y-2 text-sm text-ink list-disc list-inside">
+            <h3 className="font-serif text-xl font-semibold text-vermilion pb-2 border-b border-rule">Likely Chart Reasons</h3>
+            <ul className="mt-3 space-y-2 text-xs text-ink list-disc list-inside">
               {report.notInterestedPlan.likelyReasons.map((r) => <li key={r}>{r}</li>)}
             </ul>
           </div>
-
           <div className="bg-[#FAF6EE] border border-rule p-5">
-            <h3 className="font-serif text-xl font-semibold text-teal pb-2 border-b border-rule">
-              Respectful Practical Steps
-            </h3>
-            <ul className="mt-3 space-y-2 text-sm text-ink list-disc list-inside">
+            <h3 className="font-serif text-xl font-semibold text-teal pb-2 border-b border-rule">Respectful Practical Steps</h3>
+            <ul className="mt-3 space-y-2 text-xs text-ink list-disc list-inside">
               {report.notInterestedPlan.practicalSteps.map((s) => <li key={s}>{s}</li>)}
             </ul>
           </div>
-
           <div className="bg-[#FAF6EE] border border-rule p-5">
-            <h3 className="font-serif text-xl font-semibold text-brass pb-2 border-b border-rule">
-              Sattvic Remedies for Clarity
-            </h3>
-            <ul className="mt-3 space-y-2 text-sm text-ink list-disc list-inside">
+            <h3 className="font-serif text-xl font-semibold text-brass pb-2 border-b border-rule">Sattvic Remedies for Clarity</h3>
+            <ul className="mt-3 space-y-2 text-xs text-ink list-disc list-inside">
               {report.notInterestedPlan.remediesForClarity.map((r) => <li key={r}>{r}</li>)}
             </ul>
           </div>
         </div>
-
         <div className="mt-4 bg-paper border-l-2 border-ink border-t border-r border-b border-rule p-4">
-          <p className="text-[10px] font-mono uppercase tracking-[0.12em] text-stone font-bold mb-1">
-            When to Move On Gracefully
-          </p>
+          <p className="text-[10px] font-mono uppercase tracking-[0.12em] text-stone font-bold mb-1">When to Move On Gracefully</p>
           <p className="text-sm text-ink">{report.notInterestedPlan.whenToMoveOn}</p>
         </div>
       </section>
 
-      {/* Timing Windows (When Love / Marriage Activates) */}
+      {/* 9. Timing Windows (Next 5 Years) */}
       <section className="mt-10 pt-6 border-t border-ink">
         <div className="flex flex-wrap items-baseline justify-between gap-2 mb-3">
           <h2 className="font-serif text-2xl sm:text-3xl font-semibold text-ink">
             When It Activates (Next 5 Years Timing Windows)
           </h2>
-          <span className="font-mono text-xs text-stone">Double Transit (7th / UL / DK) + Venus / 5th / 7th Bhuktis</span>
+          <span className="font-mono text-xs text-stone">Double Transit (7th / UL / DK) + Venus / DK / 5th / 7th Bhuktis</span>
         </div>
         <div className="overflow-x-auto border border-rule bg-[#FAF6EE]">
           <table className="ledger-table">
             <thead>
-              <tr>
-                <th>Window / System</th>
-                <th>Dates</th>
-                <th>Strength</th>
-                <th>Basis</th>
-              </tr>
+              <tr><th>Window / System</th><th>Dates</th><th>Strength</th><th>Basis</th></tr>
             </thead>
             <tbody>
               {report.timingWindows.map((w, i) => (
@@ -439,20 +605,13 @@ export default function MatchPage() {
         </div>
       </section>
 
-      {/* Full Ashtakoota 8-Koota Table */}
+      {/* 10. Full Ashtakoota 8-Koota Weighted Table */}
       <section className="mt-10 pt-6 border-t border-ink">
-        <h2 className="font-serif text-2xl font-semibold text-ink mb-3">Ashtakoota Breakdown (8 Kootas)</h2>
+        <h2 className="font-serif text-2xl font-semibold text-ink mb-3">Ashtakoota Weighted Breakdown (8 Kootas)</h2>
         <div className="overflow-x-auto border border-rule bg-[#FAF6EE]">
           <table className="ledger-table">
             <thead>
-              <tr>
-                <th>Koota</th>
-                <th>Domain</th>
-                <th>Candidate A</th>
-                <th>Candidate B</th>
-                <th>Score</th>
-                <th>Note</th>
-              </tr>
+              <tr><th>Koota</th><th>Domain</th><th>Candidate A</th><th>Candidate B</th><th>Score</th><th>Weight Bar</th><th>Note</th></tr>
             </thead>
             <tbody>
               {report.kootas.map((k) => (
@@ -462,6 +621,11 @@ export default function MatchPage() {
                   <td className="font-mono">{k.aVal}</td>
                   <td className="font-mono">{k.bVal}</td>
                   <td className="font-mono font-bold tabular-nums">{k.score} / {k.max}</td>
+                  <td>
+                    <div className="w-20 h-2 bg-paper border border-rule overflow-hidden">
+                      <div style={{ width: `${(k.score / k.max) * 100}%` }} className={`h-full ${k.score / k.max >= 0.7 ? 'bg-teal' : k.score / k.max >= 0.4 ? 'bg-brass' : 'bg-vermilion'}`} />
+                    </div>
+                  </td>
                   <td className="text-umber whitespace-normal min-w-[200px]">{k.note}</td>
                 </tr>
               ))}
@@ -472,7 +636,7 @@ export default function MatchPage() {
           <ScienceNote
             label="Scientific & Psychological Context for Compatibility"
             title="Lunar Mansion Geometry vs Real Relationship Health"
-            explanation="Ashtakoota Guna Milan maps the modular angular distance between two natal Moon longitudes (27 Nakshatra divisions) into classical social, biological, and temperament heuristics. Astronomically, this measures orbital phase geometry rather than determining free will. Modern relationship research shows shared values, emotional responsiveness, conflict repair, and consistent communication determine actual long-term success."
+            explanation="Ashtakoota Guna Milan maps the modular angular distance between two natal Moon longitudes (27 Nakshatra divisions) into classical social, biological, and temperament heuristics. Astronomically, this measures orbital phase geometry rather than determining free will. Long-term relationship durability depends primarily on shared values, emotional responsiveness, conflict repair, and consistent communication."
             formula="Guna_Total = Varna(1) + Vashya(2) + Tara(3) + Yoni(4) + Maitri(5) + Gana(6) + Bhakoot(7) + Nadi(8) = 36"
           />
         </div>
