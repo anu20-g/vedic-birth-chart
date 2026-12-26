@@ -134,6 +134,7 @@ export default function OverviewPage() {
             { num: '04', href: '/nakshatra/', title: 'Birth Nakshatra, Dosh & Daan', note: 'Spirit animal (Yoni), sacred tree/plant, strengths, watch-outs, interests, substances to avoid, birth-default dosh, and chart-specific daan.' },
             { num: '05', href: '/transits/', title: 'Future Reading (Gochar & Double Transit)', note: 'Live/future transits, K.N. Rao Saturn+Jupiter Double Transit, personal Bhukti/Sade Sati/Guru/Retrograde timeline, and Prashna chart.' },
             { num: '06', href: '/dasha/', title: 'Vimshottari Mahadasha & Antardasha', note: '120-year sequence derived from exact Moon Nakshatra longitude with clickable Bhukti sub-periods.' },
+            { num: '07', href: '/match/', title: 'Marriage & Love Compatibility (Password Protected)', note: 'Private Ashtakoota 36-pt Guna Milan, Manglik check, synastry spark, timing windows, love languages, and partner behavior guide.' },
           ].map((row) => (
             <Link
               key={row.href}

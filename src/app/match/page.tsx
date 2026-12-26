@@ -1,0 +1,438 @@
+'use client';
+
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { useChart } from '@/components/ChartContext';
+import { PageMotion } from '@/components/PageMotion';
+import { ScienceNote } from '@/components/ScienceNote';
+import { KundliSVG } from '@/components/KundliSVG';
+import { calculateChart } from '@/lib/astro';
+import { buildVargaChart, VARGA_LIST } from '@/lib/vargas';
+import { computeCompatibility } from '@/lib/compatibility';
+import {
+  PlaceResult,
+  getUtcOffsetMinutesForLocal,
+  formatOffsetMinutes,
+  localToUtcDate,
+  parseOffsetString,
+  resolveTimezoneForCoords,
+  searchPlaces,
+} from '@/lib/locations';
+
+// SHA-256 digest of the configured access passphrase (checked client-side via Web Crypto API)
+const PASS_SHA256 = 'ad1ca353a5391dfa5e4c32fe6047c8913ecb0212467eb98d6b9fdb17dfd0ee48';
+const UNLOCK_KEY = 'jyotish_match_unlocked_v1';
+
+async function sha256Hex(text: string): Promise<string> {
+  const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text));
+  return Array.from(new Uint8Array(buf)).map((b) => b.toString(16).padStart(2, '0')).join('');
+}
+
+const fmt = (d: Date) => d.toISOString().slice(0, 10);
+
+export default function MatchPage() {
+  const { chart: chartA, input: inputA, chartStyle, showOuter } = useChart();
+  const [unlocked, setUnlocked] = useState(false);
+  const [pwInput, setPwInput] = useState('');
+  const [pwError, setPwError] = useState<string | null>(null);
+
+  // Candidate B state
+  const [bName, setBName] = useState('');
+  const [bGender, setBGender] = useState<'male' | 'female' | 'other'>(inputA.gender === 'male' ? 'female' : 'male');
+  const [bDob, setBDob] = useState('2001-05-14');
+  const [bTob, setBTob] = useState('09:30:00');
+  const [bPlace, setBPlace] = useState('Mumbai, Maharashtra, India');
+  const [bLat, setBLat] = useState(19.07609);
+  const [bLon, setBLon] = useState(72.877426);
+  const [bTz, setBTz] = useState('Asia/Kolkata');
+  const [bOffset, setBOffset] = useState('+05:30');
+  const [results, setResults] = useState<PlaceResult[]>([]);
+  const [openDrop, setOpenDrop] = useState(false);
+  const timerRef = useRef<number | null>(null);
+  const wrapRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    try {
+      if (sessionStorage.getItem(UNLOCK_KEY) === '1') setUnlocked(true);
+    } catch {
+      // ignore
+    }
+  }, []);
+
+  useEffect(() => {
+    const onClick = (e: MouseEvent) => {
+      if (wrapRef.current && !wrapRef.current.contains(e.target as Node)) setOpenDrop(false);
+    };
+    document.addEventListener('mousedown', onClick);
+    return () => document.removeEventListener('mousedown', onClick);
+  }, []);
+
+  const handleUnlock = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setPwError(null);
+    const digest = await sha256Hex(pwInput.trim());
+    if (digest === PASS_SHA256) {
+      setUnlocked(true);
+      try { sessionStorage.setItem(UNLOCK_KEY, '1'); } catch { /* ignore */ }
+    } else {
+      setPwError('Incorrect password. Access denied.');
+    }
+  };
+
+  const handleLock = () => {
+    setUnlocked(false);
+    setPwInput('');
+    try { sessionStorage.removeItem(UNLOCK_KEY); } catch { /* ignore */ }
+  };
+
+  const handlePlaceSearch = (val: string) => {
+    setBPlace(val);
+    if (timerRef.current) window.clearTimeout(timerRef.current);
+    if (val.trim().length < 2) { setResults([]); setOpenDrop(false); return; }
+    timerRef.current = window.setTimeout(async () => {
+      const list = await searchPlaces(val);
+      setResults(list);
+      setOpenDrop(list.length > 0);
+    }, 300);
+  };
+
+  const handlePickPlace = async (r: PlaceResult) => {
+    setBPlace(r.name);
+    setBLat(r.lat);
+    setBLon(r.lon);
+    setOpenDrop(false);
+    const tz = r.tz || (await resolveTimezoneForCoords(r.lat, r.lon, r.countryCode));
+    setBTz(tz);
+    setBOffset(formatOffsetMinutes(getUtcOffsetMinutesForLocal(bDob, bTob, tz)));
+  };
+
+  const chartB = useMemo(() => {
+    const off = parseOffsetString(bOffset);
+    if (!bDob || off === null) return null;
+    return calculateChart({
+      utcDate: localToUtcDate(bDob, bTob || '12:00:00', off),
+      lat: bLat,
+      lon: bLon,
+      ayanamsaSystem: inputA.ayanamsaSystem,
+      nodeMode: inputA.nodeMode,
+      houseSystem: inputA.houseSystem,
+    });
+  }, [bDob, bTob, bOffset, bLat, bLon, inputA.ayanamsaSystem, inputA.nodeMode, inputA.houseSystem]);
+
+  const report = useMemo(() => {
+    if (!unlocked || !chartA || !chartB) return null;
+    return computeCompatibility(chartA, chartB, inputA.gender, bGender);
+  }, [unlocked, chartA, chartB, inputA.gender, bGender]);
+
+  if (!unlocked) {
+    return (
+      <PageMotion>
+        <div className="max-w-md mx-auto my-12 bg-paper border border-ink p-6 sm:p-8">
+          <p className="text-[10px] font-mono uppercase tracking-[0.16em] text-vermilion mb-1">
+            Private Folio · Restricted Access
+          </p>
+          <h1 className="font-serif text-3xl font-semibold text-ink">
+            Marriage &amp; Love Compatibility
+          </h1>
+          <p className="text-xs text-umber mt-2 leading-relaxed">
+            Enter the access password to unlock Ashtakoota Guna Milan (36 pts), Manglik check, love synastry timing, love languages, and partner guidance.
+          </p>
+
+          <form onSubmit={handleUnlock} className="mt-5 space-y-4">
+            <div>
+              <label className="block text-[10px] font-mono uppercase tracking-[0.12em] text-stone mb-1">
+                Password
+              </label>
+              <input
+                type="password"
+                className="almanac-input font-mono"
+                value={pwInput}
+                onChange={(e) => setPwInput(e.target.value)}
+                placeholder="Enter password…"
+                required
+                autoFocus
+              />
+            </div>
+            {pwError && <p className="text-xs font-mono text-vermilion">{pwError}</p>}
+            <button
+              type="submit"
+              className="w-full bg-ink text-parchment py-2.5 text-xs font-semibold uppercase tracking-widest hover:bg-vermilion transition-colors"
+            >
+              Unlock Private Page
+            </button>
+          </form>
+
+          <p className="mt-4 pt-3 border-t border-rule text-[10px] text-stone leading-snug">
+            Note: Because this site is statically hosted on GitHub Pages with no backend server, the password check runs client-side (SHA-256 hash) for casual privacy rather than server-side authentication.
+          </p>
+        </div>
+      </PageMotion>
+    );
+  }
+
+  if (!chartA || !chartB || !report) return null;
+
+  const d1Def = VARGA_LIST.find((v) => v.key === 'D1')!;
+  const d1A = buildVargaChart(chartA, d1Def);
+  const d1B = buildVargaChart(chartB, d1Def);
+
+  return (
+    <PageMotion>
+      <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 pb-5 border-b border-ink">
+        <div>
+          <p className="text-[10px] font-mono uppercase tracking-[0.14em] text-vermilion">
+            Private Folio · Ashtakoota · Synastry · Love Languages
+          </p>
+          <h1 className="font-serif text-3xl sm:text-4xl font-semibold text-ink mt-1">
+            Marriage Matching &amp; Love Compatibility
+          </h1>
+        </div>
+        <button
+          type="button"
+          onClick={handleLock}
+          className="border border-rule px-3 py-1.5 text-[11px] font-mono uppercase tracking-wider text-umber hover:border-ink hover:text-ink self-start md:self-auto"
+        >
+          Lock Page
+        </button>
+      </div>
+
+      {/* Candidate A summary & Candidate B form */}
+      <section className="grid grid-cols-1 lg:grid-cols-12 gap-5 mt-6 pb-6 border-b border-rule">
+        <div className="lg:col-span-4 bg-paper border border-rule p-4">
+          <p className="text-[10px] font-mono uppercase tracking-[0.12em] text-stone">Candidate A (Loaded Birth Chart)</p>
+          <h2 className="font-serif text-2xl font-semibold text-ink mt-0.5">
+            {inputA.name || 'Candidate A'} <span className="text-sm font-mono font-normal text-stone capitalize">({inputA.gender})</span>
+          </h2>
+          <p className="font-mono text-xs text-umber mt-1">{inputA.dob} · {inputA.tob}</p>
+          <p className="text-xs text-stone mt-0.5 line-clamp-2">{inputA.place}</p>
+          <p className="font-mono text-xs text-teal mt-2">
+            Lagna: {chartA.ascendant.signName} · Moon: {chartA.planets.find((p) => p.id === 'Moon')!.signName}
+          </p>
+        </div>
+
+        <div className="lg:col-span-8 bg-paper border border-ink p-4">
+          <p className="text-[10px] font-mono uppercase tracking-[0.12em] text-vermilion font-semibold mb-2">
+            Candidate B (Partner Details)
+          </p>
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+            <div>
+              <label className="block text-[10px] font-mono uppercase text-stone mb-1">Name</label>
+              <input type="text" className="almanac-input" value={bName} placeholder="Partner name" onChange={(e) => setBName(e.target.value)} />
+            </div>
+            <div>
+              <label className="block text-[10px] font-mono uppercase text-stone mb-1">Gender</label>
+              <select className="almanac-input" value={bGender} onChange={(e) => setBGender(e.target.value as typeof bGender)}>
+                <option value="female">Female</option>
+                <option value="male">Male</option>
+                <option value="other">Other</option>
+              </select>
+            </div>
+            <div>
+              <label className="block text-[10px] font-mono uppercase text-stone mb-1">Date of Birth</label>
+              <input type="date" className="almanac-input font-mono" value={bDob} onChange={(e) => setBDob(e.target.value)} />
+            </div>
+            <div>
+              <label className="block text-[10px] font-mono uppercase text-stone mb-1">Time (24h)</label>
+              <input type="time" step={1} className="almanac-input font-mono" value={bTob} onChange={(e) => setBTob(e.target.value)} />
+            </div>
+          </div>
+          <div ref={wrapRef} className="relative mt-3">
+            <label className="block text-[10px] font-mono uppercase text-stone mb-1">Birth Place (OpenStreetMap 6-Decimal Accuracy)</label>
+            <input type="text" className="almanac-input" value={bPlace} onChange={(e) => handlePlaceSearch(e.target.value)} placeholder="Search exact city, town, village, hospital…" />
+            {openDrop && results.length > 0 && (
+              <div className="absolute left-0 right-0 top-full mt-1 bg-[#FAF6EE] border border-ink z-50 max-h-60 overflow-y-auto">
+                {results.map((r, i) => (
+                  <button
+                    key={`${r.name}-${i}`}
+                    type="button"
+                    onClick={() => handlePickPlace(r)}
+                    className="w-full text-left px-3 py-2 border-b border-rule last:border-b-0 hover:bg-paperDeep text-xs"
+                  >
+                    <div className="font-medium text-ink">{r.name}</div>
+                    <div className="font-mono text-[10px] text-stone">{r.lat.toFixed(6)}, {r.lon.toFixed(6)}</div>
+                  </button>
+                ))}
+              </div>
+            )}
+          </div>
+        </div>
+      </section>
+
+      {/* Overall Score & Love Potential */}
+      <section className="grid grid-cols-1 md:grid-cols-3 gap-5 mt-6">
+        <div className="bg-paper border border-ink p-5">
+          <p className="text-[10px] font-mono uppercase tracking-[0.12em] text-stone">Ashtakoota Guna Milan</p>
+          <p className="font-serif text-4xl font-semibold text-vermilion mt-1 tabular-nums">
+            {report.totalScore} <span className="text-xl text-stone font-normal">/ 36</span>
+          </p>
+          <p className="font-mono text-xs font-semibold text-ink mt-1">{report.verdict}</p>
+        </div>
+
+        <div className="bg-paper border border-teal p-5">
+          <p className="text-[10px] font-mono uppercase tracking-[0.12em] text-teal">Will They Fall in Love?</p>
+          <p className="font-serif text-2xl font-semibold text-ink mt-1">{report.lovePotential}</p>
+          <p className="text-xs text-umber mt-1 leading-snug">{report.loveSummary}</p>
+        </div>
+
+        <div className="bg-paper border border-rule p-5">
+          <p className="text-[10px] font-mono uppercase tracking-[0.12em] text-brass">Manglik (Kuja Dosh)</p>
+          <p className="text-xs text-ink mt-1.5"><strong>A:</strong> {report.manglikA.note}</p>
+          <p className="text-xs text-ink mt-1"><strong>B:</strong> {report.manglikB.note}</p>
+          <p className="font-mono text-[11px] text-umber mt-2">{report.manglikSummary}</p>
+        </div>
+      </section>
+
+      {/* Synastry Sparks */}
+      {report.synastryPoints.length > 0 && (
+        <div className="mt-5 border-l-2 border-teal bg-tealSoft/50 border-t border-r border-b border-rule p-4">
+          <p className="text-[10px] font-mono uppercase tracking-[0.12em] text-teal font-bold mb-1.5">
+            Direct Romantic Synastry Signals
+          </p>
+          <ul className="space-y-1 text-sm text-ink list-disc list-inside">
+            {report.synastryPoints.map((pt) => <li key={pt}>{pt}</li>)}
+          </ul>
+        </div>
+      )}
+
+      {/* Side-by-side D1 charts */}
+      <section className="grid grid-cols-1 md:grid-cols-2 gap-6 mt-6">
+        <div className="bg-paper border border-rule p-4">
+          <div className="flex justify-between items-baseline mb-2 pb-1.5 border-b border-rule">
+            <h3 className="font-serif text-xl font-semibold">{inputA.name || 'Candidate A'} · D1</h3>
+            <span className="font-mono text-xs text-stone">As {d1A.ascSignName}</span>
+          </div>
+          <KundliSVG varga={d1A} style={chartStyle} showOuter={showOuter} />
+        </div>
+        <div className="bg-paper border border-rule p-4">
+          <div className="flex justify-between items-baseline mb-2 pb-1.5 border-b border-rule">
+            <h3 className="font-serif text-xl font-semibold">{bName || 'Candidate B'} · D1</h3>
+            <span className="font-mono text-xs text-stone">As {d1B.ascSignName}</span>
+          </div>
+          <KundliSVG varga={d1B} style={chartStyle} showOuter={showOuter} />
+        </div>
+      </section>
+
+      {/* Love Languages & How Male / Female Should Behave */}
+      <section className="mt-10 pt-6 border-t border-ink">
+        <h2 className="font-serif text-2xl sm:text-3xl font-semibold text-ink mb-4">
+          Love Languages &amp; Behavioral Guidance
+        </h2>
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-5 mb-6">
+          <div className="bg-[#FAF6EE] border border-rule p-5">
+            <p className="text-[10px] font-mono uppercase tracking-[0.12em] text-vermilion font-bold">
+              {inputA.name || 'Candidate A'} ({inputA.gender})
+            </p>
+            <h3 className="font-serif text-2xl font-semibold text-ink mt-1">{report.loveLangA.primary}</h3>
+            <p className="text-xs font-mono text-teal mt-0.5">Secondary: {report.loveLangA.secondary}</p>
+            <p className="text-[11px] font-mono text-stone mt-1">{report.loveLangA.basis}</p>
+            <p className="text-sm text-ink mt-3"><strong>Needs:</strong> {report.loveLangA.needs}</p>
+            <p className="text-xs text-umber mt-1.5"><strong>Avoid:</strong> {report.loveLangA.turnOff}</p>
+          </div>
+
+          <div className="bg-[#FAF6EE] border border-rule p-5">
+            <p className="text-[10px] font-mono uppercase tracking-[0.12em] text-teal font-bold">
+              {bName || 'Candidate B'} ({bGender})
+            </p>
+            <h3 className="font-serif text-2xl font-semibold text-ink mt-1">{report.loveLangB.primary}</h3>
+            <p className="text-xs font-mono text-teal mt-0.5">Secondary: {report.loveLangB.secondary}</p>
+            <p className="text-[11px] font-mono text-stone mt-1">{report.loveLangB.basis}</p>
+            <p className="text-sm text-ink mt-3"><strong>Needs:</strong> {report.loveLangB.needs}</p>
+            <p className="text-xs text-umber mt-1.5"><strong>Avoid:</strong> {report.loveLangB.turnOff}</p>
+          </div>
+        </div>
+
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
+          <div className="bg-paper border-l-2 border-ink border-t border-r border-b border-rule p-5">
+            <h3 className="font-serif text-xl font-semibold text-ink pb-2 border-b border-rule">
+              How the Male Should Behave
+            </h3>
+            <ul className="mt-3 space-y-2 text-sm text-ink list-disc list-inside">
+              {report.maleBehavior.map((tip) => <li key={tip}>{tip}</li>)}
+            </ul>
+          </div>
+
+          <div className="bg-paper border-l-2 border-vermilion border-t border-r border-b border-rule p-5">
+            <h3 className="font-serif text-xl font-semibold text-ink pb-2 border-b border-rule">
+              How the Female Should Behave
+            </h3>
+            <ul className="mt-3 space-y-2 text-sm text-ink list-disc list-inside">
+              {report.femaleBehavior.map((tip) => <li key={tip}>{tip}</li>)}
+            </ul>
+          </div>
+        </div>
+      </section>
+
+      {/* Timing Windows (When Love / Marriage Activates) */}
+      <section className="mt-10 pt-6 border-t border-ink">
+        <div className="flex flex-wrap items-baseline justify-between gap-2 mb-3">
+          <h2 className="font-serif text-2xl sm:text-3xl font-semibold text-ink">
+            When It Activates (Next 5 Years Timing Windows)
+          </h2>
+          <span className="font-mono text-xs text-stone">Double Transit (7th / UL / DK) + Venus / 5th / 7th Bhuktis</span>
+        </div>
+        <div className="overflow-x-auto border border-rule bg-[#FAF6EE]">
+          <table className="ledger-table">
+            <thead>
+              <tr>
+                <th>Window / System</th>
+                <th>Dates</th>
+                <th>Strength</th>
+                <th>Basis</th>
+              </tr>
+            </thead>
+            <tbody>
+              {report.timingWindows.map((w, i) => (
+                <tr key={`${w.period}-${i}`}>
+                  <td className="font-semibold text-ink">{w.period}</td>
+                  <td className="font-mono tabular-nums">{fmt(w.start)} → {fmt(w.end)}</td>
+                  <td className="font-mono text-xs uppercase font-bold">
+                    <span className={w.strength === 'high' ? 'text-vermilion' : 'text-teal'}>{w.strength}</span>
+                  </td>
+                  <td className="text-umber whitespace-normal min-w-[240px]">{w.trigger}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      {/* Full Ashtakoota 8-Koota Table */}
+      <section className="mt-10 pt-6 border-t border-ink">
+        <h2 className="font-serif text-2xl font-semibold text-ink mb-3">Ashtakoota Breakdown (8 Kootas)</h2>
+        <div className="overflow-x-auto border border-rule bg-[#FAF6EE]">
+          <table className="ledger-table">
+            <thead>
+              <tr>
+                <th>Koota</th>
+                <th>Domain</th>
+                <th>Candidate A</th>
+                <th>Candidate B</th>
+                <th>Score</th>
+                <th>Note</th>
+              </tr>
+            </thead>
+            <tbody>
+              {report.kootas.map((k) => (
+                <tr key={k.name}>
+                  <td className="font-semibold text-ink">{k.name}</td>
+                  <td className="text-stone">{k.sanskrit}</td>
+                  <td className="font-mono">{k.aVal}</td>
+                  <td className="font-mono">{k.bVal}</td>
+                  <td className="font-mono font-bold tabular-nums">{k.score} / {k.max}</td>
+                  <td className="text-umber whitespace-normal min-w-[200px]">{k.note}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+        <div className="mt-4">
+          <ScienceNote
+            label="Scientific & Psychological Context for Compatibility"
+            title="Lunar Mansion Geometry vs Real Relationship Health"
+            explanation="Ashtakoota Guna Milan maps the modular angular distance between two natal Moon longitudes (27 Nakshatra divisions) into classical social, biological, and temperament heuristics. Astronomically, this measures orbital phase geometry rather than determining free will. Modern relationship research shows shared values, emotional responsiveness, conflict repair, and consistent communication determine actual long-term success."
+            formula="Guna_Total = Varna(1) + Vashya(2) + Tara(3) + Yoni(4) + Maitri(5) + Gana(6) + Bhakoot(7) + Nadi(8) = 36"
+          />
+        </div>
+      </section>
+    </PageMotion>
+  );
+}

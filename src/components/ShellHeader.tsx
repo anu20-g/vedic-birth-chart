@@ -15,6 +15,7 @@ const NAV_ITEMS = [
   { href: '/nakshatra/', label: 'Nakshatra & Daan' },
   { href: '/transits/', label: 'Future Reading' },
   { href: '/dasha/', label: 'Vimshottari Dasha' },
+  { href: '/match/', label: 'Match (Private)' },
 ];
 
 export function ShellHeader() {
