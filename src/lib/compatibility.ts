@@ -44,6 +44,12 @@ export interface MatchReport {
   maleBehavior: string[];
   femaleBehavior: string[];
   timingWindows: TimingWindow[];
+  notInterestedPlan: {
+    likelyReasons: string[];
+    practicalSteps: string[];
+    remediesForClarity: string[];
+    whenToMoveOn: string;
+  };
 }
 
 // --- Exact 27-Nakshatra Classical Tables (index 0=Ashwini .. 26=Revati) ---
@@ -422,6 +428,45 @@ export function computeCompatibility(
   const maleBehavior = guidanceForPartner(femaleChart, 'For the Male partner');
   const femaleBehavior = guidanceForPartner(maleChart, 'For the Female partner');
 
+  // Dynamic "If Candidates Are Not Interested" plan derived from actual chart friction
+  const likelyReasons: string[] = [];
+  if (gmSc < 3) likelyReasons.push(`Low Graha Maitri (${gmSc}/5): ${SIGNS[mA.signIdx].lord} and ${SIGNS[mB.signIdx].lord} think and communicate on different wavelengths, causing conversations to feel dry or awkward.`);
+  if (ganaSc <= 1) likelyReasons.push(`Gana mismatch (${gA} vs ${gB}): baseline reactions to comfort, intensity, and conflict differ sharply.`);
+  if (yoSc === 0) likelyReasons.push(`Yoni polarity clash (${YONI_NAME[yoA]} vs ${YONI_NAME[yoB]}): natural pace and instinctive chemistry may not click quickly.`);
+  if (badBhakoot && !bhakootCancelled) likelyReasons.push(`Bhakoot ${dAB}/${dBA} axis: priorities, emotional rhythm, or life-stage goals may feel out of sync right now.`);
+  if (SIGNS[vA.signIdx].element !== SIGNS[vB.signIdx].element) {
+    likelyReasons.push(`Venus elemental gap (${SIGNS[vA.signIdx].element} vs ${SIGNS[vB.signIdx].element}): each person reads and expresses affection differently.`);
+  }
+  if (manglikA.isManglik !== manglikB.isManglik) {
+    likelyReasons.push(`Asymmetric Manglik placement: one partner’s directness or energy level can overwhelm the other’s comfort zone.`);
+  }
+  if (likelyReasons.length === 0) {
+    likelyReasons.push(`Chart compatibility is strong (${totalScore}/36), so lack of interest usually reflects timing, current stress, or external life focus rather than a structural mismatch.`);
+  }
+
+  const practicalSteps: string[] = [
+    'Respect consent and give immediate breathing room — chasing or pressuring someone who is uninterested reduces trust and never creates genuine affection.',
+    'Keep any interaction calm, low-pressure, and friendly rather than asking for commitment or dramatic answers.',
+  ];
+  if (gmSc < 3) practicalSteps.push('Bridge the mental gap with curiosity about shared neutral topics (work, books, travel, humor) instead of emotional debates.');
+  if (SIGNS[vA.signIdx].element !== SIGNS[vB.signIdx].element) {
+    practicalSteps.push(`Speak the other person’s actual love language — do not assume your style (${deriveLoveLanguage(chartA).primary}) automatically lands with them (${deriveLoveLanguage(chartB).primary}).`);
+  }
+  if (badBhakoot && !bhakootCancelled) practicalSteps.push('If it is a family-introduced match, schedule honest conversations on finances, career pace, and expectations before deciding.');
+  practicalSteps.push('Focus on your own health, career, and friendships while giving time for genuine clarity to emerge on both sides.');
+
+  const remediesForClarity: string[] = [
+    'Classical Jyotish strictly advises against coercive rituals — traditional remedies focus on inner calm, dignity, and clear discernment.',
+    `Venus harmony (Friday): donate clean white rice, sugar, or cotton clothing with a quiet wish for clarity and mutual goodwill.`,
+    `Moon steadiness (Monday): offer clean drinking water or milk and prioritize calm sleep before making relationship decisions.`,
+    ...(manglikA.isManglik !== manglikB.isManglik ? ['Manglik pacing (Tuesday): avoid confrontational speech; donate red lentils (masoor dal) and practice patient listening.'] : []),
+  ];
+
+  const whenToMoveOn =
+    totalScore < 18
+      ? `With a lower Guna score (${totalScore}/36) and repeated disinterest, gracefully stepping back preserves dignity for both families and frees both charts for a stronger mutual Double Transit window.`
+      : 'If disinterest remains clear after giving respectful space (one honest conversation, no pressure), accept the answer cleanly and wait for a period where interest is mutual and effortless.';
+
   return {
     kootas,
     totalScore,
@@ -438,5 +483,6 @@ export function computeCompatibility(
     maleBehavior,
     femaleBehavior,
     timingWindows: findLoveTimingWindows(chartA, chartB),
+    notInterestedPlan: { likelyReasons, practicalSteps, remediesForClarity, whenToMoveOn },
   };
 }

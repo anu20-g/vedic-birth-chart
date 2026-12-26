@@ -357,6 +357,54 @@ export default function MatchPage() {
         </div>
       </section>
 
+      {/* If Candidates Are Not Interested in Each Other */}
+      <section className="mt-10 pt-6 border-t border-ink">
+        <div className="mb-4">
+          <p className="text-[10px] font-mono uppercase tracking-[0.14em] text-brass">
+            Respectful Guidance · Mutual Consent First
+          </p>
+          <h2 className="font-serif text-2xl sm:text-3xl font-semibold text-ink mt-0.5">
+            If One or Both Candidates Are Not Interested (What To Do)
+          </h2>
+        </div>
+
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
+          <div className="bg-[#FAF6EE] border border-rule p-5">
+            <h3 className="font-serif text-xl font-semibold text-vermilion pb-2 border-b border-rule">
+              Likely Chart Reasons
+            </h3>
+            <ul className="mt-3 space-y-2 text-sm text-ink list-disc list-inside">
+              {report.notInterestedPlan.likelyReasons.map((r) => <li key={r}>{r}</li>)}
+            </ul>
+          </div>
+
+          <div className="bg-[#FAF6EE] border border-rule p-5">
+            <h3 className="font-serif text-xl font-semibold text-teal pb-2 border-b border-rule">
+              Respectful Practical Steps
+            </h3>
+            <ul className="mt-3 space-y-2 text-sm text-ink list-disc list-inside">
+              {report.notInterestedPlan.practicalSteps.map((s) => <li key={s}>{s}</li>)}
+            </ul>
+          </div>
+
+          <div className="bg-[#FAF6EE] border border-rule p-5">
+            <h3 className="font-serif text-xl font-semibold text-brass pb-2 border-b border-rule">
+              Sattvic Remedies for Clarity
+            </h3>
+            <ul className="mt-3 space-y-2 text-sm text-ink list-disc list-inside">
+              {report.notInterestedPlan.remediesForClarity.map((r) => <li key={r}>{r}</li>)}
+            </ul>
+          </div>
+        </div>
+
+        <div className="mt-4 bg-paper border-l-2 border-ink border-t border-r border-b border-rule p-4">
+          <p className="text-[10px] font-mono uppercase tracking-[0.12em] text-stone font-bold mb-1">
+            When to Move On Gracefully
+          </p>
+          <p className="text-sm text-ink">{report.notInterestedPlan.whenToMoveOn}</p>
+        </div>
+      </section>
+
       {/* Timing Windows (When Love / Marriage Activates) */}
       <section className="mt-10 pt-6 border-t border-ink">
         <div className="flex flex-wrap items-baseline justify-between gap-2 mb-3">
