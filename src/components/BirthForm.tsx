@@ -2,14 +2,17 @@
 
 import React, { useEffect, useRef, useState } from 'react';
 import { useChart } from './ChartContext';
-import { PlaceResult, searchPlaces } from '@/lib/locations';
+import { PlaceResult, reverseGeocode, resolveTimezoneForCoords, searchPlaces } from '@/lib/locations';
 
 export function BirthForm({ onSubmitted }: { onSubmitted?: () => void }) {
   const { input, setInput, showDegrees, setShowDegrees, showOuter, setShowOuter, showNextSignPct, setShowNextSignPct } = useChart();
   const [query, setQuery] = useState(input.place);
   const [results, setResults] = useState<PlaceResult[]>([]);
   const [open, setOpen] = useState(false);
+  const [searching, setSearching] = useState(false);
+  const [gpsStatus, setGpsStatus] = useState<string | null>(null);
   const wrapRef = useRef<HTMLDivElement>(null);
+  const timerRef = useRef<number | null>(null);
 
   useEffect(() => {
     setQuery(input.place);
@@ -25,16 +28,48 @@ export function BirthForm({ onSubmitted }: { onSubmitted?: () => void }) {
 
   const handlePlaceChange = (val: string) => {
     setQuery(val);
+    if (timerRef.current) window.clearTimeout(timerRef.current);
     if (val.trim().length < 2) {
       setResults([]);
       setOpen(false);
+      setSearching(false);
       return;
     }
-    window.setTimeout(async () => {
+    setSearching(true);
+    timerRef.current = window.setTimeout(async () => {
       const list = await searchPlaces(val);
       setResults(list);
       setOpen(list.length > 0);
-    }, 220);
+      setSearching(false);
+    }, 320);
+  };
+
+  const handleSelectPlace = async (r: PlaceResult) => {
+    setQuery(r.name);
+    setOpen(false);
+    const tz = r.tz || (await resolveTimezoneForCoords(r.lat, r.lon, r.countryCode));
+    setInput({ place: r.name, lat: r.lat, lon: r.lon, tz });
+  };
+
+  const handleUseGps = () => {
+    if (!navigator.geolocation) {
+      setGpsStatus('GPS unavailable in this browser.');
+      return;
+    }
+    setGpsStatus('Acquiring high-accuracy GPS…');
+    navigator.geolocation.getCurrentPosition(
+      async (pos) => {
+        const { latitude, longitude, accuracy } = pos.coords;
+        const resolved = await reverseGeocode(latitude, longitude);
+        setQuery(resolved.name);
+        setInput({ place: resolved.name, lat: resolved.lat, lon: resolved.lon, tz: resolved.tz });
+        setGpsStatus(`Locked (±${Math.round(accuracy)} m)`);
+      },
+      (err) => {
+        setGpsStatus(err.message || 'Location permission denied.');
+      },
+      { enableHighAccuracy: true, timeout: 12000, maximumAge: 0 }
+    );
   };
 
   return (
@@ -87,31 +122,45 @@ export function BirthForm({ onSubmitted }: { onSubmitted?: () => void }) {
         </div>
 
         <div ref={wrapRef} className="relative">
-          <label className="block text-[10px] font-semibold uppercase tracking-[0.12em] text-stone mb-1">
-            Place of Birth
-          </label>
+          <div className="flex items-center justify-between mb-1">
+            <label className="block text-[10px] font-semibold uppercase tracking-[0.12em] text-stone">
+              Exact Place (Street / Hospital / Village / City)
+            </label>
+            <button
+              type="button"
+              onClick={handleUseGps}
+              className="text-[10px] font-mono font-semibold text-teal hover:underline"
+              title="Use high-accuracy device GPS"
+            >
+              Use GPS
+            </button>
+          </div>
           <input
             type="text"
             className="almanac-input"
             value={query}
-            placeholder="Search city..."
+            placeholder="Search exact hospital, street, town…"
             onChange={(e) => handlePlaceChange(e.target.value)}
           />
+          {searching && (
+            <p className="text-[10px] font-mono text-stone mt-1">Searching OpenStreetMap…</p>
+          )}
+          {gpsStatus && !searching && (
+            <p className="text-[10px] font-mono text-teal mt-1">{gpsStatus}</p>
+          )}
           {open && results.length > 0 && (
-            <div className="absolute left-0 right-0 top-full mt-1 bg-[#FAF6EE] border border-ink z-50 max-h-60 overflow-y-auto">
+            <div className="absolute left-0 right-0 top-full mt-1 bg-[#FAF6EE] border border-ink z-50 max-h-72 overflow-y-auto shadow-sm">
               {results.map((r, i) => (
                 <button
                   key={`${r.name}-${i}`}
                   type="button"
-                  onClick={() => {
-                    setQuery(r.name);
-                    setInput({ place: r.name, lat: Number(r.lat.toFixed(4)), lon: Number(r.lon.toFixed(4)), tz: r.tz });
-                    setOpen(false);
-                  }}
-                  className="w-full text-left px-3 py-2 border-b border-rule last:border-b-0 hover:bg-paperDeep flex justify-between items-center gap-2 text-xs"
+                  onClick={() => handleSelectPlace(r)}
+                  className="w-full text-left px-3 py-2 border-b border-rule last:border-b-0 hover:bg-paperDeep flex flex-col gap-0.5 text-xs"
                 >
-                  <span className="font-medium text-ink">{r.name}</span>
-                  <span className="font-mono text-[10px] text-stone shrink-0">{r.tz}</span>
+                  <span className="font-medium text-ink leading-snug">{r.name}</span>
+                  <span className="font-mono text-[10px] text-stone tabular-nums">
+                    {r.lat.toFixed(6)}, {r.lon.toFixed(6)}{r.precisionLabel ? ` · ${r.precisionLabel}` : ''}{r.tz ? ` · ${r.tz}` : ''}
+                  </span>
                 </button>
               ))}
             </div>
@@ -119,18 +168,28 @@ export function BirthForm({ onSubmitted }: { onSubmitted?: () => void }) {
         </div>
       </div>
 
-      <details className="mt-4 pt-3 border-t border-rule">
+      {/* Exact 6-decimal coordinates strip */}
+      <div className="mt-3 pt-2 border-t border-rule/70 flex flex-wrap items-center justify-between gap-2 text-[11px] font-mono text-stone tabular-nums">
+        <span>
+          Exact Fix: <strong className="text-ink">{Math.abs(input.lat).toFixed(6)}°{input.lat >= 0 ? 'N' : 'S'}, {Math.abs(input.lon).toFixed(6)}°{input.lon >= 0 ? 'E' : 'W'}</strong>
+        </span>
+        <span>
+          Timezone: <strong className="text-teal">{input.tz || 'UTC'} (UTC{input.utcOffset})</strong>
+        </span>
+      </div>
+
+      <details className="mt-3 pt-3 border-t border-rule">
         <summary className="cursor-pointer text-[11px] font-semibold uppercase tracking-[0.1em] text-vermilion select-none">
-          Coordinates, Ayanamsa &amp; Calculation Method
+          Manual Coordinates, Ayanamsa &amp; Calculation Method
         </summary>
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 mt-3">
           <div>
             <label className="block text-[10px] font-semibold uppercase tracking-[0.1em] text-stone mb-1">Latitude (°N+ / °S−)</label>
-            <input type="number" step="0.0001" className="almanac-input font-mono" value={input.lat} onChange={(e) => setInput({ lat: Number(e.target.value) })} />
+            <input type="number" step="0.000001" className="almanac-input font-mono" value={input.lat} onChange={(e) => setInput({ lat: Number(e.target.value) })} />
           </div>
           <div>
             <label className="block text-[10px] font-semibold uppercase tracking-[0.1em] text-stone mb-1">Longitude (°E+ / °W−)</label>
-            <input type="number" step="0.0001" className="almanac-input font-mono" value={input.lon} onChange={(e) => setInput({ lon: Number(e.target.value) })} />
+            <input type="number" step="0.000001" className="almanac-input font-mono" value={input.lon} onChange={(e) => setInput({ lon: Number(e.target.value) })} />
           </div>
           <div>
             <label className="block text-[10px] font-semibold uppercase tracking-[0.1em] text-stone mb-1">UTC Offset (±HH:MM)</label>

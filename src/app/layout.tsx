@@ -1,35 +1,24 @@
 import type { Metadata } from 'next';
-import { Cormorant_Garamond, DM_Sans, JetBrains_Mono } from 'next/font/google';
 import './globals.css';
 import { ChartProvider } from '@/components/ChartContext';
 import { ShellHeader } from '@/components/ShellHeader';
 
-const serif = Cormorant_Garamond({
-  subsets: ['latin'],
-  weight: ['400', '500', '600', '700'],
-  variable: '--font-serif',
-});
-
-const sans = DM_Sans({
-  subsets: ['latin'],
-  weight: ['400', '500', '600', '700'],
-  variable: '--font-sans',
-});
-
-const mono = JetBrains_Mono({
-  subsets: ['latin'],
-  weight: ['400', '500', '600', '700'],
-  variable: '--font-mono',
-});
-
 export const metadata: Metadata = {
   title: 'Jyotish Ephemeris — Sidereal Birth Chart, D1–D60 & Gochar',
-  description: 'Client-side Vedic astrology ephemeris computing 12 planetary longitudes, D1–D60 divisional charts, house sign occupation, Vimshottari Dasha, and live Gochar transits.',
+  description: 'Client-side Vedic astrology ephemeris computing 12 planetary longitudes, D1–D60 divisional charts, house sign occupation, Nakshatra spirit animal/tree/dosh/daan, Vimshottari Dasha, and live Gochar transits.',
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="en" className={`${serif.variable} ${sans.variable} ${mono.variable}`}>
+    <html lang="en">
+      <head>
+        <link rel="preconnect" href="https://fonts.googleapis.com" />
+        <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="anonymous" />
+        <link
+          href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@400;500;600;700&family=DM+Sans:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700&display=swap"
+          rel="stylesheet"
+        />
+      </head>
       <body className="min-h-screen flex flex-col bg-parchment text-ink font-sans">
         <ChartProvider>
           <ShellHeader />
