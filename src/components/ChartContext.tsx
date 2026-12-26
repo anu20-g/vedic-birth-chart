@@ -7,6 +7,7 @@ import { getUtcOffsetMinutesForLocal, formatOffsetMinutes, localToUtcDate, parse
 
 export interface BirthInput {
   name: string;
+  gender: 'male' | 'female' | 'other';
   dob: string;
   tob: string;
   place: string;
@@ -36,6 +37,7 @@ interface ChartContextValue {
 
 const DEFAULT_INPUT: BirthInput = {
   name: '',
+  gender: 'male',
   dob: '2000-01-01',
   tob: '12:00:00',
   place: 'New Delhi, India',

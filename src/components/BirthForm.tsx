@@ -80,7 +80,7 @@ export function BirthForm({ onSubmitted }: { onSubmitted?: () => void }) {
       }}
       className="bg-paper border border-rule p-4 sm:p-5"
     >
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4">
         <div>
           <label className="block text-[10px] font-semibold uppercase tracking-[0.12em] text-stone mb-1">
             Native Name (Optional)
@@ -92,6 +92,21 @@ export function BirthForm({ onSubmitted }: { onSubmitted?: () => void }) {
             placeholder="e.g. Anurag"
             onChange={(e) => setInput({ name: e.target.value })}
           />
+        </div>
+
+        <div>
+          <label className="block text-[10px] font-semibold uppercase tracking-[0.12em] text-stone mb-1">
+            Gender
+          </label>
+          <select
+            className="almanac-input"
+            value={input.gender}
+            onChange={(e) => setInput({ gender: e.target.value as 'male' | 'female' | 'other' })}
+          >
+            <option value="male">Male</option>
+            <option value="female">Female</option>
+            <option value="other">Other</option>
+          </select>
         </div>
 
         <div>

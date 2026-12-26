@@ -107,6 +107,8 @@ export function ShellHeader() {
             <div className="hidden lg:flex items-center gap-3 text-[11px] font-mono text-stone tabular-nums py-1.5">
               <span>{input.name || input.place.split(',')[0]}</span>
               <span className="text-rule">|</span>
+              <span className="capitalize">{input.gender}</span>
+              <span className="text-rule">|</span>
               <span>{input.dob} {input.tob.slice(0, 5)}</span>
               <span className="text-rule">|</span>
               <span className="text-ink font-medium">As {chart.ascendant.signAbbr} {degToDMS(chart.ascendant.degInSign).slice(0, 7)}</span>
