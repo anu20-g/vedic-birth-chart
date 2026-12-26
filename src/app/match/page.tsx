@@ -19,10 +19,21 @@ import {
   searchPlaces,
 } from '@/lib/locations';
 
-const PASS_SHA256 = 'ad1ca353a5391dfa5e4c32fe6047c8913ecb0212467eb98d6b9fdb17dfd0ee48';
-const UNLOCK_KEY = 'jyotish_match_unlocked_v1';
-const B_ACTIVE_KEY = 'jyotish_candidate_b_active_v1';
-const B_SAVED_KEY = 'jyotish_candidate_b_profiles_v1';
+import {
+  clearLockout,
+  decryptVaultJson,
+  EncryptedRecord,
+  encryptVaultJson,
+  getLockoutState,
+  recordFailedAttempt,
+  unlockVaultWithPassword,
+} from '@/lib/vaultCrypto';
+
+const VAULT_STORAGE_KEY = 'jyotish_match_vault_v2';
+const LEGACY_B_ACTIVE_KEY = 'jyotish_candidate_b_active_v1';
+const LEGACY_B_SAVED_KEY = 'jyotish_candidate_b_profiles_v1';
+const LEGACY_UNLOCK_KEY = 'jyotish_match_unlocked_v1';
+const INACTIVITY_LOCK_MS = 10 * 60 * 1000; // Auto-lock after 10 min idle
 
 interface SavedCandidateB {
   id: string;
@@ -38,19 +49,33 @@ interface SavedCandidateB {
   offset: string;
 }
 
-async function sha256Hex(text: string): Promise<string> {
-  const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text));
-  return Array.from(new Uint8Array(buf)).map((b) => b.toString(16).padStart(2, '0')).join('');
+interface VaultPayload {
+  active: {
+    name: string;
+    gender: 'male' | 'female' | 'other';
+    dob: string;
+    tob: string;
+    place: string;
+    lat: number;
+    lon: number;
+    tz: string;
+    offset: string;
+  };
+  saved: SavedCandidateB[];
 }
 
 const fmt = (d: Date) => d.toISOString().slice(0, 10);
 
 export default function MatchPage() {
   const { chart: chartA, input: inputA, chartStyle, showOuter } = useChart();
-  const [unlocked, setUnlocked] = useState(false);
+  const [vaultKey, setVaultKey] = useState<CryptoKey | null>(null);
   const [pwInput, setPwInput] = useState('');
   const [pwError, setPwError] = useState<string | null>(null);
+  const [verifying, setVerifying] = useState(false);
+  const [cooldownSec, setCooldownSec] = useState(0);
   const [plateView, setPlateView] = useState<'D1' | 'D9'>('D1');
+
+  const unlocked = vaultKey !== null;
 
   const [bName, setBName] = useState('');
   const [bGender, setBGender] = useState<'male' | 'female' | 'other'>(inputA.gender === 'male' ? 'female' : 'male');
@@ -69,45 +94,49 @@ export default function MatchPage() {
   const timerRef = useRef<number | null>(null);
   const wrapRef = useRef<HTMLDivElement>(null);
 
+  // Clean up any legacy sessionStorage bypass flag & monitor brute-force cooldown
   useEffect(() => {
-    try {
-      if (sessionStorage.getItem(UNLOCK_KEY) === '1') setUnlocked(true);
-      const rawActive = localStorage.getItem(B_ACTIVE_KEY);
-      if (rawActive) {
-        const a = JSON.parse(rawActive);
-        if (typeof a.name === 'string') setBName(a.name);
-        if (a.gender === 'male' || a.gender === 'female' || a.gender === 'other') setBGender(a.gender);
-        if (typeof a.dob === 'string') setBDob(a.dob);
-        if (typeof a.tob === 'string') setBTob(a.tob);
-        if (typeof a.place === 'string') setBPlace(a.place);
-        if (typeof a.lat === 'number' && !Number.isNaN(a.lat)) setBLat(a.lat);
-        if (typeof a.lon === 'number' && !Number.isNaN(a.lon)) setBLon(a.lon);
-        if (typeof a.tz === 'string') setBTz(a.tz);
-        if (typeof a.offset === 'string') setBOffset(a.offset);
-      }
-      const rawSaved = localStorage.getItem(B_SAVED_KEY);
-      if (rawSaved) {
-        const list = JSON.parse(rawSaved);
-        if (Array.isArray(list)) setSavedProfiles(list);
-      }
-    } catch {
-      // ignore storage errors
-    }
-    setBHydrated(true);
+    try { sessionStorage.removeItem(LEGACY_UNLOCK_KEY); } catch { /* ignore */ }
+    const tick = () => {
+      const st = getLockoutState();
+      const rem = Math.max(0, Math.ceil((st.lockedUntilMs - Date.now()) / 1000));
+      setCooldownSec(rem);
+    };
+    tick();
+    const id = window.setInterval(tick, 1000);
+    return () => window.clearInterval(id);
   }, []);
 
-  // Auto-persist active Candidate B on every change (survives refresh/reset/lock)
+  // Auto-lock after 10 minutes of inactivity (wipes in-memory CryptoKey)
   useEffect(() => {
-    if (!bHydrated) return;
-    try {
-      localStorage.setItem(B_ACTIVE_KEY, JSON.stringify({
+    if (!vaultKey) return;
+    let idleTimer = window.setTimeout(() => handleLock(), INACTIVITY_LOCK_MS);
+    const resetIdle = () => {
+      window.clearTimeout(idleTimer);
+      idleTimer = window.setTimeout(() => handleLock(), INACTIVITY_LOCK_MS);
+    };
+    const evs = ['mousemove', 'keydown', 'click', 'scroll', 'touchstart'];
+    evs.forEach((e) => window.addEventListener(e, resetIdle, { passive: true }));
+    return () => {
+      window.clearTimeout(idleTimer);
+      evs.forEach((e) => window.removeEventListener(e, resetIdle));
+    };
+  }, [vaultKey]);
+
+  // Persist encrypted Candidate B vault in localStorage whenever unlocked & changed
+  useEffect(() => {
+    if (!vaultKey || !bHydrated) return;
+    const payload: VaultPayload = {
+      active: {
         name: bName, gender: bGender, dob: bDob, tob: bTob,
         place: bPlace, lat: bLat, lon: bLon, tz: bTz, offset: bOffset,
-      }));
-    } catch {
-      // ignore
-    }
-  }, [bHydrated, bName, bGender, bDob, bTob, bPlace, bLat, bLon, bTz, bOffset]);
+      },
+      saved: savedProfiles,
+    };
+    void encryptVaultJson(vaultKey, payload).then((enc) => {
+      try { localStorage.setItem(VAULT_STORAGE_KEY, JSON.stringify(enc)); } catch { /* ignore */ }
+    });
+  }, [vaultKey, bHydrated, bName, bGender, bDob, bTob, bPlace, bLat, bLon, bTz, bOffset, savedProfiles]);
 
   const handleSaveCandidateB = () => {
     const label = bName.trim() || `${bDob} (${bPlace.split(',')[0]})`;
@@ -126,8 +155,7 @@ export default function MatchPage() {
     };
     const next = [entry, ...savedProfiles.filter((p) => !(p.dob === bDob && p.tob === bTob && p.name === bName))];
     setSavedProfiles(next);
-    try { localStorage.setItem(B_SAVED_KEY, JSON.stringify(next)); } catch { /* ignore */ }
-    setSaveFeedback(`Saved "${label}"`);
+    setSaveFeedback(`Encrypted & saved "${label}"`);
     window.setTimeout(() => setSaveFeedback(null), 2400);
   };
 
@@ -144,9 +172,7 @@ export default function MatchPage() {
   };
 
   const handleDeleteSavedB = (id: string) => {
-    const next = savedProfiles.filter((p) => p.id !== id);
-    setSavedProfiles(next);
-    try { localStorage.setItem(B_SAVED_KEY, JSON.stringify(next)); } catch { /* ignore */ }
+    setSavedProfiles((prev) => prev.filter((p) => p.id !== id));
   };
 
   useEffect(() => {
@@ -159,20 +185,93 @@ export default function MatchPage() {
 
   const handleUnlock = async (e: React.FormEvent) => {
     e.preventDefault();
-    setPwError(null);
-    const digest = await sha256Hex(pwInput.trim());
-    if (digest === PASS_SHA256) {
-      setUnlocked(true);
-      try { sessionStorage.setItem(UNLOCK_KEY, '1'); } catch { /* ignore */ }
-    } else {
-      setPwError('Incorrect password. Access denied.');
+    const st = getLockoutState();
+    if (st.lockedUntilMs > Date.now()) {
+      setCooldownSec(Math.ceil((st.lockedUntilMs - Date.now()) / 1000));
+      setPwError('Too many failed attempts. Please wait for cooldown.');
+      return;
     }
+
+    setPwError(null);
+    setVerifying(true);
+    const key = await unlockVaultWithPassword(pwInput.trim());
+    setVerifying(false);
+
+    if (!key) {
+      const next = recordFailedAttempt();
+      const rem = Math.max(0, Math.ceil((next.lockedUntilMs - Date.now()) / 1000));
+      setCooldownSec(rem);
+      setPwError(
+        rem > 0
+          ? `Incorrect passphrase. Locked for ${rem}s.`
+          : `Incorrect passphrase (${next.fails}/5 attempts before lockout).`
+      );
+      return;
+    }
+
+    clearLockout();
+    setCooldownSec(0);
+    setPwInput('');
+
+    // Decrypt AES-256-GCM vault if present, or migrate any legacy plaintext Candidate B once & delete plaintext
+    let loaded = false;
+    try {
+      const rawVault = localStorage.getItem(VAULT_STORAGE_KEY);
+      if (rawVault) {
+        const rec = JSON.parse(rawVault) as EncryptedRecord;
+        const data = await decryptVaultJson<VaultPayload>(key, rec);
+        if (data?.active) {
+          setBName(data.active.name || '');
+          setBGender(data.active.gender || 'female');
+          setBDob(data.active.dob || '2001-05-14');
+          setBTob(data.active.tob || '09:30:00');
+          setBPlace(data.active.place || 'Mumbai, Maharashtra, India');
+          setBLat(Number(data.active.lat) || 19.07609);
+          setBLon(Number(data.active.lon) || 72.877426);
+          setBTz(data.active.tz || 'Asia/Kolkata');
+          setBOffset(data.active.offset || '+05:30');
+          loaded = true;
+        }
+        if (Array.isArray(data?.saved)) setSavedProfiles(data.saved);
+      }
+
+      if (!loaded) {
+        const legActive = localStorage.getItem(LEGACY_B_ACTIVE_KEY);
+        if (legActive) {
+          const a = JSON.parse(legActive);
+          if (typeof a.name === 'string') setBName(a.name);
+          if (a.gender === 'male' || a.gender === 'female' || a.gender === 'other') setBGender(a.gender);
+          if (typeof a.dob === 'string') setBDob(a.dob);
+          if (typeof a.tob === 'string') setBTob(a.tob);
+          if (typeof a.place === 'string') setBPlace(a.place);
+          if (typeof a.lat === 'number') setBLat(a.lat);
+          if (typeof a.lon === 'number') setBLon(a.lon);
+          if (typeof a.tz === 'string') setBTz(a.tz);
+          if (typeof a.offset === 'string') setBOffset(a.offset);
+        }
+        const legSaved = localStorage.getItem(LEGACY_B_SAVED_KEY);
+        if (legSaved) {
+          const list = JSON.parse(legSaved);
+          if (Array.isArray(list)) setSavedProfiles(list);
+        }
+        // Wipe legacy plaintext storage immediately after migration
+        localStorage.removeItem(LEGACY_B_ACTIVE_KEY);
+        localStorage.removeItem(LEGACY_B_SAVED_KEY);
+      }
+    } catch {
+      // ignore storage errors
+    }
+
+    setBHydrated(true);
+    setVaultKey(key);
   };
 
   const handleLock = () => {
-    setUnlocked(false);
+    setVaultKey(null);
+    setBHydrated(false);
     setPwInput('');
-    try { sessionStorage.removeItem(UNLOCK_KEY); } catch { /* ignore */ }
+    setBName('');
+    setSavedProfiles([]);
   };
 
   const handlePlaceSearch = (val: string) => {
@@ -245,9 +344,14 @@ export default function MatchPage() {
             {pwError && <p className="text-xs font-mono text-vermilion">{pwError}</p>}
             <button
               type="submit"
-              className="w-full bg-ink text-parchment py-2.5 text-xs font-semibold uppercase tracking-widest hover:bg-vermilion transition-colors"
+              disabled={verifying || cooldownSec > 0}
+              className="w-full bg-ink text-parchment py-2.5 text-xs font-semibold uppercase tracking-widest hover:bg-vermilion transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
             >
-              Unlock Private Page
+              {cooldownSec > 0
+                ? `Locked (${cooldownSec}s)`
+                : verifying
+                  ? 'Deriving Key (PBKDF2)…'
+                  : 'Unlock Encrypted Vault'}
             </button>
           </form>
         </div>
