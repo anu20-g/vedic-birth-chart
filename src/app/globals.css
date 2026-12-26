@@ -79,5 +79,19 @@
   }
   body {
     background: #ffffff;
+    font-size: 11px;
+  }
+  .print-chapter {
+    page-break-before: always;
+    break-before: page;
+    border-color: #999 !important;
+  }
+  .ledger-table {
+    font-size: 9.5px;
+  }
+  .ledger-table th,
+  .ledger-table td {
+    padding: 0.3rem 0.35rem;
+    white-space: normal;
   }
 }

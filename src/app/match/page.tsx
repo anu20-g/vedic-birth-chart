@@ -5,6 +5,7 @@ import { useChart } from '@/components/ChartContext';
 import { PageMotion } from '@/components/PageMotion';
 import { ScienceNote } from '@/components/ScienceNote';
 import { KundliSVG } from '@/components/KundliSVG';
+import { EncyclopedicDossier } from '@/components/EncyclopedicDossier';
 import { calculateChart } from '@/lib/astro';
 import { buildVargaChart, VARGA_LIST } from '@/lib/vargas';
 import { computeCompatibility } from '@/lib/compatibility';
@@ -779,6 +780,15 @@ export default function MatchPage() {
           />
         </div>
       </section>
+
+      {/* 11. Complete 12-Chapter Encyclopedic Volume (Print-Ready PDF Dossier) */}
+      <EncyclopedicDossier
+        chartA={chartA}
+        chartB={chartB}
+        nameA={inputA.name || 'Candidate A'}
+        nameB={bName || 'Candidate B'}
+        report={report}
+      />
     </PageMotion>
   );
 }
