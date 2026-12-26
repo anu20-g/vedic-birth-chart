@@ -132,6 +132,12 @@ const PLANET_NATURE_INTERACTION: Record<string, string> = {
   Ketu: 'detachment, intuition, solitude, spiritual depth, and release',
 };
 
+function ordinal(n: number): string {
+  const s = ['th', 'st', 'nd', 'rd'];
+  const v = n % 100;
+  return `${n}${s[(v - 20) % 10] || s[v] || s[0]}`;
+}
+
 function axisVerdict(dist: number): { label: string; nature: CrossMatrixEntry['nature'] } {
   if (dist === 1) return { label: '1/1 Conjunction (Same Sign)', nature: 'Magnetic' };
   if (dist === 7) return { label: '1/7 Opposition (Mirror Axis)', nature: 'Magnetic' };
@@ -227,7 +233,7 @@ export function generateEncyclopedicDossier(
       bJupiter: pick(vB, 'Jupiter'),
       aMoon: pick(vA, 'Moon'),
       bMoon: pick(vB, 'Moon'),
-      lagnaAxis: `${dist}/${14 - dist}`,
+      lagnaAxis: dist === 1 ? '1/1' : `${dist}/${14 - dist}`,
       verdict: ax.nature,
       explanation,
     };
@@ -276,7 +282,7 @@ export function generateEncyclopedicDossier(
       return {
         title: `${whoSrc}’s ${p.symbol} ${p.id} in ${whoTgt}’s House ${h} (${SIGNS[(tAsc + h - 1) % 12].name})`,
         basis: `${whoSrc} ${p.id}: ${p.signName} ${p.dms}${p.isRetrograde ? ' (R)' : ''}${p.isCombust ? ' (Combust)' : ''} · ${p.nakshatra} Pada ${p.pada} · ${p.dignity}`,
-        body: `In ${whoTgt}’s chart, ${whoSrc}’s ${p.id} (${PLANET_NATURE_INTERACTION[p.id] || 'generational transformation'}) activates the ${h}th house theme of ${info.domain.toLowerCase()}. ${info.note} Because ${p.id} carries ${p.dignity.toLowerCase()} dignity at birth${p.isRetrograde ? ' and retrograde introspection' : ''}, ${whoTgt} strongly experiences ${whoSrc}’s influence inside this exact sector of daily married life.`,
+        body: `In ${whoTgt}’s chart, ${whoSrc}’s ${p.id} (${PLANET_NATURE_INTERACTION[p.id] || 'generational transformation'}) activates the ${ordinal(h)} house theme of ${info.domain.toLowerCase()}. ${info.note} Because ${p.id} carries ${p.dignity.toLowerCase()} dignity at birth${p.isRetrograde ? ' and retrograde introspection' : ''}, ${whoTgt} strongly experiences ${whoSrc}’s influence inside this exact sector of daily married life.`,
       };
     });
   };
