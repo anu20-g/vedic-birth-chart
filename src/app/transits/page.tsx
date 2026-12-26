@@ -7,7 +7,7 @@ import { KundliSVG } from '@/components/KundliSVG';
 import { PageMotion } from '@/components/PageMotion';
 import { ScienceNote } from '@/components/ScienceNote';
 import { calculateGocharReading } from '@/lib/gochar';
-import { scanRetrogradeWindows } from '@/lib/retrogrades';
+import { buildPersonalTimeline } from '@/lib/personalTimeline';
 import { getUtcOffsetMinutesForLocal, localToUtcDate, parseOffsetString } from '@/lib/locations';
 
 function nowLocalStrings(tzOffset: string) {
@@ -23,8 +23,9 @@ export default function TransitsPage() {
   const [tDob, setTDob] = useState(initial.dob);
   const [tTob, setTTob] = useState(initial.tob);
   const [refMode, setRefMode] = useState<'moon' | 'lagna' | 'prashna'>('moon');
-  const [retroFilter, setRetroFilter] = useState<'all' | 'past' | 'active' | 'upcoming'>('all');
-  const [openRetroIdx, setOpenRetroIdx] = useState<number | null>(null);
+  const [eventFilter, setEventFilter] = useState<'all' | 'past' | 'active' | 'upcoming'>('all');
+  const [kindFilter, setKindFilter] = useState<'all' | 'dasha' | 'saturn' | 'jupiter' | 'retrograde'>('all');
+  const [openEventId, setOpenEventId] = useState<string | null>(null);
 
   const gochar = useMemo(() => {
     if (!chart || !tDob) return null;
@@ -40,14 +41,16 @@ export default function TransitsPage() {
     });
   }, [chart, tDob, tTob, input]);
 
-  const retroWindows = useMemo(() => {
+  const personalEvents = useMemo(() => {
     if (!chart || !gochar) return [];
-    return scanRetrogradeWindows(chart, gochar.transitChart.utcDate, 15, 18);
+    return buildPersonalTimeline(chart, gochar.transitChart.utcDate);
   }, [chart, gochar]);
 
   if (!chart || !gochar) return null;
 
-  const filteredRetros = retroWindows.filter((w) => retroFilter === 'all' || w.status === retroFilter);
+  const filteredEvents = personalEvents
+    .filter((ev) => eventFilter === 'all' || ev.status === eventFilter)
+    .filter((ev) => kindFilter === 'all' || ev.kind === kindFilter);
   const fmtDate = (d: Date) => d.toISOString().slice(0, 10);
 
   const d1 = vargas.find((v) => v.key === 'D1')!;
@@ -197,33 +200,55 @@ export default function TransitsPage() {
         </table>
       </div>
 
-      {/* Retrograde Obstacles Section (Already Happened · Active · Upcoming) */}
+      {/* Personalized Life Events & Obstacles Timeline (UNIQUE to this birth chart) */}
       <section className="mt-10 pt-6 border-t border-ink">
         <div className="space-y-3 mb-4">
           <div>
             <p className="text-[10px] font-mono uppercase tracking-[0.14em] text-vermilion">
-              Sky Retrograde Stations (−15 Mo to +18 Mo) · Mapped to {chart.ascendant.signName} Lagna
+              Chart-Specific Events · {chart.ascendant.signName} Lagna · {chart.dasha.startingNak} Moon
             </p>
             <h2 className="font-serif text-2xl sm:text-3xl font-semibold text-ink mt-0.5">
-              Obstacles Timeline (Past, Active &amp; Upcoming Retrogrades)
+              Personal Events &amp; Obstacles Timeline (Past, Active &amp; Upcoming)
             </h2>
             <p className="text-xs text-umber mt-1">
-              Station dates are universal sky events computed from VSOP87 geocentric velocity flips (<code className="font-mono bg-paper px-1 border border-rule">dλ/dt &lt; 0</code>). House impacts and personal trigger badges below update uniquely for the loaded birth chart.
+              Every event below is computed uniquely from <strong>your birth Moon degree, Lagna, and natal planet signs</strong> — combining your Vimshottari Antardasha (Bhukti) shifts, Sade Sati / Kantaka / Ashtama Shani / Saturn Return, Guru Gochar house passages, and only those retrogrades that strike a personal natal point.
             </p>
           </div>
+
           <div className="flex flex-wrap gap-1.5">
             {([
-              ['all', `All (${retroWindows.length})`],
-              ['active', `Active (${retroWindows.filter((w) => w.status === 'active').length})`],
-              ['upcoming', `Upcoming (${retroWindows.filter((w) => w.status === 'upcoming').length})`],
-              ['past', `Past (${retroWindows.filter((w) => w.status === 'past').length})`],
+              ['all', `All (${personalEvents.length})`],
+              ['active', `Active (${personalEvents.filter((w) => w.status === 'active').length})`],
+              ['upcoming', `Upcoming (${personalEvents.filter((w) => w.status === 'upcoming').length})`],
+              ['past', `Past (${personalEvents.filter((w) => w.status === 'past').length})`],
             ] as const).map(([f, label]) => (
               <button
                 key={f}
                 type="button"
-                onClick={() => { setRetroFilter(f); setOpenRetroIdx(null); }}
+                onClick={() => { setEventFilter(f); setOpenEventId(null); }}
                 className={`px-2.5 py-1 text-xs font-mono border whitespace-nowrap ${
-                  retroFilter === f ? 'bg-ink text-parchment border-ink' : 'bg-paper text-umber border-rule hover:border-ink'
+                  eventFilter === f ? 'bg-ink text-parchment border-ink' : 'bg-paper text-umber border-rule hover:border-ink'
+                }`}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
+
+          <div className="flex flex-wrap gap-1.5">
+            {([
+              ['all', 'All Types'],
+              ['dasha', 'Bhukti / Dasha'],
+              ['saturn', 'Saturn Cycles'],
+              ['jupiter', 'Guru Gochar'],
+              ['retrograde', 'Personal Retrograde Hits'],
+            ] as const).map(([k, label]) => (
+              <button
+                key={k}
+                type="button"
+                onClick={() => { setKindFilter(k); setOpenEventId(null); }}
+                className={`px-2 py-0.5 text-[11px] font-mono border whitespace-nowrap ${
+                  kindFilter === k ? 'bg-teal text-parchment border-teal' : 'bg-[#FAF6EE] text-stone border-rule hover:border-ink'
                 }`}
               >
                 {label}
@@ -233,70 +258,52 @@ export default function TransitsPage() {
         </div>
 
         <ScienceNote
-          label="Why do retrograde planets happen? (Scientific Cause)"
-          title="Optical Parallax & Synodic Overtakes (Not Actual Backward Motion)"
-          explanation="No planet ever physically reverses its orbit around the Sun. Retrograde motion is a pure geometric projection effect caused by Earth and the other planet orbiting at different speeds (Kepler’s Third Law: T² ∝ a³). When Earth overtakes a slower outer planet (Mars, Jupiter, Saturn) near opposition — or when a faster inner planet (Mercury, Venus) overtakes Earth near inferior conjunction — the line-of-sight vector sweeps westward against distant background stars, making apparent ecliptic velocity dλ/dt turn negative."
-          formula="Retrograde condition: dλ_geocentric / dt < 0  (Station occurs where dλ/dt = 0)"
+          label="Why do these events change completely for different birth charts? (Science)"
+          title="Individual Lunar Clock + Synodic Transit Alignment"
+          explanation="Two people born on different dates or times have different Moon longitudes (changing every Antardasha Bhukti date), different Moon signs (shifting Sade Sati, Dhaiya, and Guru Gochar years), and different natal planet signs (changing which retrograde stations actually cross their chart). No two distinct charts share the same personal timeline."
+          formula="Bhukti_date = birthDate + Σ(Maha_i × Antara_j / 120)   |   House_now = ((sign_now − sign_Moon_natal + 12) mod 12) + 1"
           className="mb-4"
         />
 
         <div className="divide-y divide-rule border border-rule bg-[#FAF6EE]">
-          {filteredRetros.length === 0 ? (
-            <p className="p-4 text-xs text-stone">No retrograde windows match this filter.</p>
+          {filteredEvents.length === 0 ? (
+            <p className="p-4 text-xs text-stone">No personal events match these filters.</p>
           ) : (
-            filteredRetros.map((w, idx) => {
-              const isOpen = openRetroIdx === idx;
+            filteredEvents.map((ev) => {
+              const isOpen = openEventId === ev.id;
               const badgeCls =
-                w.status === 'active' ? 'border-vermilion bg-vermilionSoft text-vermilion'
-                  : w.status === 'upcoming' ? 'border-brass bg-brassSoft text-brass'
+                ev.status === 'active' ? 'border-vermilion bg-vermilionSoft text-vermilion'
+                  : ev.status === 'upcoming' ? 'border-brass bg-brassSoft text-brass'
                     : 'border-rule bg-paper text-stone';
+              const kindColor =
+                ev.tone === 'vermilion' ? 'text-vermilion' : ev.tone === 'teal' ? 'text-teal' : 'text-brass';
               return (
-                <div key={`${w.planet}-${w.startDate.toISOString()}`} className="transition-colors hover:bg-paper/60">
+                <div key={ev.id} className="transition-colors hover:bg-paper/60">
                   <div className="grid grid-cols-1 md:grid-cols-12 gap-3 p-4 items-center">
-                    <div className="md:col-span-2 flex items-center gap-2">
-                      <span className="font-semibold text-sm" style={{ color: w.inkColor }}>
-                        {w.symbol} {w.planet}
+                    <div className="md:col-span-4">
+                      <span className={`block text-[10px] font-mono uppercase tracking-wider font-bold ${kindColor}`}>
+                        {ev.kind}
                       </span>
-                      <span className="text-[10px] font-mono text-stone">({w.sanskrit})</span>
+                      <div className="font-serif text-lg font-semibold text-ink leading-tight">{ev.title}</div>
+                      <div className="text-[11px] font-mono text-stone mt-0.5">{ev.subtitle}</div>
                     </div>
 
                     <div className="md:col-span-3 font-mono text-xs text-ink tabular-nums">
-                      {fmtDate(w.startDate)} → {fmtDate(w.endDate)}
-                      <span className="block text-[10px] text-stone">{w.durationDays} days · {w.startSign}{w.endSign !== w.startSign ? ` ↔ ${w.endSign}` : ''}</span>
+                      {fmtDate(ev.startDate)} → {fmtDate(ev.endDate)}
                     </div>
 
-                    <div className="md:col-span-3 text-xs text-umber space-y-1">
-                      <div>H{w.houseFromMoon} from Moon · H{w.houseFromLagna} from Lagna</div>
-                      {w.personalTags.length > 0 && (
-                        <div className="flex flex-wrap gap-1">
-                          {w.personalTags.map((tag) => (
-                            <span
-                              key={tag}
-                              className={`text-[10px] font-mono px-1.5 py-0.5 border ${
-                                w.impactLevel === 'high'
-                                  ? 'border-vermilion/50 bg-vermilionSoft text-vermilion'
-                                  : 'border-brass/50 bg-brassSoft text-brass'
-                              }`}
-                            >
-                              {tag}
-                            </span>
-                          ))}
-                        </div>
-                      )}
-                    </div>
-
-                    <div className="md:col-span-4 flex flex-wrap items-center justify-between md:justify-end gap-2">
+                    <div className="md:col-span-5 flex flex-wrap items-center justify-between md:justify-end gap-2">
                       <span className={`px-2 py-0.5 text-[10px] font-mono uppercase font-bold border ${badgeCls}`}>
-                        {w.status === 'past' ? 'Already Happened' : w.status === 'active' ? 'Active Now' : 'Upcoming'}
+                        {ev.status === 'past' ? 'Already Happened' : ev.status === 'active' ? 'Active Now' : 'Upcoming'}
                       </span>
                       <button
                         type="button"
-                        onClick={() => setOpenRetroIdx(isOpen ? null : idx)}
+                        onClick={() => setOpenEventId(isOpen ? null : ev.id)}
                         className={`border px-2.5 py-1 text-[11px] font-mono font-semibold whitespace-nowrap ${
                           isOpen ? 'border-teal bg-teal text-parchment' : 'border-teal/50 text-teal hover:bg-tealSoft'
                         }`}
                       >
-                        {isOpen ? 'Hide cause' : 'Explain obstacle & science ▾'}
+                        {isOpen ? 'Hide cause' : 'Explain event & science ▾'}
                       </button>
                     </div>
                   </div>
@@ -313,16 +320,15 @@ export default function TransitsPage() {
                         <div className="p-4 grid grid-cols-1 md:grid-cols-2 gap-4 text-xs leading-relaxed">
                           <div>
                             <span className="block text-[10px] font-mono uppercase tracking-[0.12em] text-vermilion font-bold mb-1">
-                              Obstacle Theme (Vedic Reading)
+                              Personal Reading (For This Birth Chart)
                             </span>
-                            <p className="text-ink">{w.obstacleTheme}</p>
+                            <p className="text-ink">{ev.summary}</p>
                           </div>
                           <div>
                             <span className="block text-[10px] font-mono uppercase tracking-[0.12em] text-teal font-bold mb-1">
-                              Scientific / Orbital Cause
+                              Astronomical / Mathematical Basis
                             </span>
-                            <p className="text-umber">{w.scientificCause}</p>
-                            <p className="mt-1.5 font-mono text-[10px] text-stone">{w.orbitalNote}</p>
+                            <p className="text-umber">{ev.science}</p>
                           </div>
                         </div>
                       </motion.div>
