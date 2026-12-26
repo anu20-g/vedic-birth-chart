@@ -160,10 +160,6 @@ export default function MatchPage() {
               Unlock Private Page
             </button>
           </form>
-
-          <p className="mt-4 pt-3 border-t border-rule text-[10px] text-stone leading-snug">
-            Note: Because this site is statically hosted on GitHub Pages with no backend server, the password check runs client-side (SHA-256 hash) for casual privacy rather than server-side authentication.
-          </p>
         </div>
       </PageMotion>
     );
