@@ -20,6 +20,22 @@ import {
 
 const PASS_SHA256 = 'ad1ca353a5391dfa5e4c32fe6047c8913ecb0212467eb98d6b9fdb17dfd0ee48';
 const UNLOCK_KEY = 'jyotish_match_unlocked_v1';
+const B_ACTIVE_KEY = 'jyotish_candidate_b_active_v1';
+const B_SAVED_KEY = 'jyotish_candidate_b_profiles_v1';
+
+interface SavedCandidateB {
+  id: string;
+  label: string;
+  name: string;
+  gender: 'male' | 'female' | 'other';
+  dob: string;
+  tob: string;
+  place: string;
+  lat: number;
+  lon: number;
+  tz: string;
+  offset: string;
+}
 
 async function sha256Hex(text: string): Promise<string> {
   const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text));
@@ -46,12 +62,91 @@ export default function MatchPage() {
   const [bOffset, setBOffset] = useState('+05:30');
   const [results, setResults] = useState<PlaceResult[]>([]);
   const [openDrop, setOpenDrop] = useState(false);
+  const [savedProfiles, setSavedProfiles] = useState<SavedCandidateB[]>([]);
+  const [saveFeedback, setSaveFeedback] = useState<string | null>(null);
+  const [bHydrated, setBHydrated] = useState(false);
   const timerRef = useRef<number | null>(null);
   const wrapRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
-    try { if (sessionStorage.getItem(UNLOCK_KEY) === '1') setUnlocked(true); } catch { /* ignore */ }
+    try {
+      if (sessionStorage.getItem(UNLOCK_KEY) === '1') setUnlocked(true);
+      const rawActive = localStorage.getItem(B_ACTIVE_KEY);
+      if (rawActive) {
+        const a = JSON.parse(rawActive);
+        if (typeof a.name === 'string') setBName(a.name);
+        if (a.gender === 'male' || a.gender === 'female' || a.gender === 'other') setBGender(a.gender);
+        if (typeof a.dob === 'string') setBDob(a.dob);
+        if (typeof a.tob === 'string') setBTob(a.tob);
+        if (typeof a.place === 'string') setBPlace(a.place);
+        if (typeof a.lat === 'number' && !Number.isNaN(a.lat)) setBLat(a.lat);
+        if (typeof a.lon === 'number' && !Number.isNaN(a.lon)) setBLon(a.lon);
+        if (typeof a.tz === 'string') setBTz(a.tz);
+        if (typeof a.offset === 'string') setBOffset(a.offset);
+      }
+      const rawSaved = localStorage.getItem(B_SAVED_KEY);
+      if (rawSaved) {
+        const list = JSON.parse(rawSaved);
+        if (Array.isArray(list)) setSavedProfiles(list);
+      }
+    } catch {
+      // ignore storage errors
+    }
+    setBHydrated(true);
   }, []);
+
+  // Auto-persist active Candidate B on every change (survives refresh/reset/lock)
+  useEffect(() => {
+    if (!bHydrated) return;
+    try {
+      localStorage.setItem(B_ACTIVE_KEY, JSON.stringify({
+        name: bName, gender: bGender, dob: bDob, tob: bTob,
+        place: bPlace, lat: bLat, lon: bLon, tz: bTz, offset: bOffset,
+      }));
+    } catch {
+      // ignore
+    }
+  }, [bHydrated, bName, bGender, bDob, bTob, bPlace, bLat, bLon, bTz, bOffset]);
+
+  const handleSaveCandidateB = () => {
+    const label = bName.trim() || `${bDob} (${bPlace.split(',')[0]})`;
+    const entry: SavedCandidateB = {
+      id: `${Date.now()}`,
+      label,
+      name: bName,
+      gender: bGender,
+      dob: bDob,
+      tob: bTob,
+      place: bPlace,
+      lat: bLat,
+      lon: bLon,
+      tz: bTz,
+      offset: bOffset,
+    };
+    const next = [entry, ...savedProfiles.filter((p) => !(p.dob === bDob && p.tob === bTob && p.name === bName))];
+    setSavedProfiles(next);
+    try { localStorage.setItem(B_SAVED_KEY, JSON.stringify(next)); } catch { /* ignore */ }
+    setSaveFeedback(`Saved "${label}"`);
+    window.setTimeout(() => setSaveFeedback(null), 2400);
+  };
+
+  const handleLoadCandidateB = (p: SavedCandidateB) => {
+    setBName(p.name);
+    setBGender(p.gender);
+    setBDob(p.dob);
+    setBTob(p.tob);
+    setBPlace(p.place);
+    setBLat(p.lat);
+    setBLon(p.lon);
+    setBTz(p.tz);
+    setBOffset(p.offset);
+  };
+
+  const handleDeleteSavedB = (id: string) => {
+    const next = savedProfiles.filter((p) => p.id !== id);
+    setSavedProfiles(next);
+    try { localStorage.setItem(B_SAVED_KEY, JSON.stringify(next)); } catch { /* ignore */ }
+  };
 
   useEffect(() => {
     const onClick = (e: MouseEvent) => {
@@ -246,9 +341,52 @@ export default function MatchPage() {
               </div>
             )}
           </div>
-          <p className="font-mono text-[10px] text-stone mt-1.5 tabular-nums">
-            Fix: {bLat.toFixed(6)}°, {bLon.toFixed(6)}° · {bTz} (UTC{bOffset})
-          </p>
+          <div className="flex flex-wrap items-center justify-between gap-2 mt-2">
+            <p className="font-mono text-[10px] text-stone tabular-nums">
+              Fix: {bLat.toFixed(6)}°, {bLon.toFixed(6)}° · {bTz} (UTC{bOffset}) · Auto-saved
+            </p>
+            <div className="flex items-center gap-2">
+              {saveFeedback && <span className="font-mono text-[10px] text-teal font-semibold">{saveFeedback}</span>}
+              <button
+                type="button"
+                onClick={handleSaveCandidateB}
+                className="bg-ink text-parchment px-3 py-1 text-[10px] font-mono uppercase tracking-wider font-semibold hover:bg-teal transition-colors"
+              >
+                Save Candidate B
+              </button>
+            </div>
+          </div>
+
+          {savedProfiles.length > 0 && (
+            <div className="mt-3 pt-2.5 border-t border-rule">
+              <p className="text-[10px] font-mono uppercase tracking-[0.12em] text-stone mb-1.5">
+                Saved Candidate B Profiles ({savedProfiles.length})
+              </p>
+              <div className="flex flex-wrap gap-1.5">
+                {savedProfiles.map((p) => (
+                  <div key={p.id} className="inline-flex items-center border border-rule bg-[#FAF6EE] text-[11px] font-mono">
+                    <button
+                      type="button"
+                      onClick={() => handleLoadCandidateB(p)}
+                      className="px-2 py-1 text-ink hover:bg-paperDeep transition-colors"
+                      title={`Load ${p.label} (${p.dob} ${p.tob})`}
+                    >
+                      {p.label} · {p.dob}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => handleDeleteSavedB(p.id)}
+                      className="px-1.5 py-1 border-l border-rule text-stone hover:text-vermilion hover:bg-vermilionSoft"
+                      aria-label={`Remove ${p.label}`}
+                      title="Delete saved profile"
+                    >
+                      ×
+                    </button>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
         </div>
       </section>
 
