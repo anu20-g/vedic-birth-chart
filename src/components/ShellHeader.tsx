@@ -11,6 +11,7 @@ const NAV_ITEMS = [
   { href: '/', label: 'Overview' },
   { href: '/charts/', label: 'Charts (D1–D60)' },
   { href: '/planets/', label: '12 Planets' },
+  { href: '/jaimini/', label: 'Jaimini & BPHS' },
   { href: '/nakshatra/', label: 'Nakshatra & Daan' },
   { href: '/transits/', label: 'Future Reading' },
   { href: '/dasha/', label: 'Vimshottari Dasha' },

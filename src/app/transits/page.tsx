@@ -8,6 +8,8 @@ import { PageMotion } from '@/components/PageMotion';
 import { ScienceNote } from '@/components/ScienceNote';
 import { calculateGocharReading } from '@/lib/gochar';
 import { buildPersonalTimeline } from '@/lib/personalTimeline';
+import { computeDoubleTransit } from '@/lib/bphs';
+import { computeJaiminiProfile } from '@/lib/jaimini';
 import { getUtcOffsetMinutesForLocal, localToUtcDate, parseOffsetString } from '@/lib/locations';
 
 function nowLocalStrings(tzOffset: string) {
@@ -46,7 +48,18 @@ export default function TransitsPage() {
     return buildPersonalTimeline(chart, gochar.transitChart.utcDate);
   }, [chart, gochar]);
 
+  const doubleTransit = useMemo(() => {
+    if (!chart || !gochar) return [];
+    return computeDoubleTransit(chart, gochar.transitChart);
+  }, [chart, gochar]);
+
+  const jaimini = useMemo(() => (chart ? computeJaiminiProfile(chart) : null), [chart]);
+
   if (!chart || !gochar) return null;
+
+  const tMs = gochar.transitChart.utcDate.getTime();
+  const activeChara = jaimini?.charaDasha.periods.find((p) => tMs >= p.start.getTime() && tMs < p.end.getTime());
+  const activeMand = jaimini?.mandookaDasha.periods.find((p) => tMs >= p.start.getTime() && tMs < p.end.getTime());
 
   const byKind = personalEvents.filter((ev) => kindFilter === 'all' || ev.kind === kindFilter);
   const filteredEvents = byKind.filter((ev) => eventFilter === 'all' || ev.status === eventFilter);
@@ -103,12 +116,13 @@ export default function TransitsPage() {
           </select>
         </div>
         <div className="bg-paper border border-rule px-3 py-2">
-          <span className="block text-[10px] font-mono uppercase tracking-[0.1em] text-stone">Active Natal Dasha</span>
-          <span className="font-serif text-lg font-semibold text-ink">
-            {gochar.activeDasha ? `${gochar.activeDasha.lord} Mahadasha` : 'Outside 120-yr cycle'}
+          <span className="block text-[10px] font-mono uppercase tracking-[0.1em] text-stone">Active Dasha Convergence</span>
+          <span className="font-serif text-base font-semibold text-ink block leading-tight">
+            {gochar.activeDasha ? `${gochar.activeDasha.lord} MD` : 'Outside 120-yr'}
+            {activeChara ? ` · Chara ${activeChara.signName}` : ''}
           </span>
-          <span className="block font-mono text-[10px] text-teal tabular-nums">
-            {gochar.transitChart.ascendant.signName} Lagna · {gochar.transitChart.utcDate.toISOString().slice(0, 16).replace('T', ' ')}Z
+          <span className="block font-mono text-[10px] text-teal tabular-nums mt-0.5">
+            {activeMand ? `Mandooka ${activeMand.signName} · ` : ''}{gochar.transitChart.ascendant.signName} Lagna
           </span>
         </div>
       </div>
@@ -158,6 +172,37 @@ export default function TransitsPage() {
           <KundliSVG varga={transitVarga} style={chartStyle} showDegrees={showDegrees} showOuter={showOuter} />
         </div>
       </div>
+
+      {/* K.N. Rao Double Transit Activation (Saturn + Jupiter) */}
+      <section className="mb-8 bg-paper border border-ink p-4">
+        <div className="flex flex-wrap items-baseline justify-between gap-2 pb-2 mb-3 border-b border-rule">
+          <h2 className="font-serif text-xl font-semibold text-ink">
+            K.N. Rao Double Transit Activation (Saturn + Jupiter)
+          </h2>
+          <span className="font-mono text-[10px] uppercase tracking-wider text-stone">
+            Astrology, Destiny &amp; the Wheel of Time
+          </span>
+        </div>
+        {doubleTransit.length === 0 ? (
+          <p className="text-xs text-stone">No single house receives both Saturn and Jupiter simultaneously on this date.</p>
+        ) : (
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+            {doubleTransit.map((dt) => (
+              <div key={dt.signName} className="bg-[#FAF6EE] border-l-2 border-teal border-t border-r border-b border-rule p-3 text-xs">
+                <div className="flex justify-between items-baseline">
+                  <strong className="font-serif text-lg text-ink">
+                    {dt.signName} · H{dt.houseFromLagna} (Lagna) / H{dt.houseFromMoon} (Moon)
+                  </strong>
+                </div>
+                <p className="text-umber mt-1">{dt.theme}</p>
+                <p className="font-mono text-[10px] text-stone mt-1.5">
+                  Saturn: {dt.saturnVia} · Jupiter: {dt.jupiterVia}
+                </p>
+              </div>
+            ))}
+          </div>
+        )}
+      </section>
 
       {/* 12-planet transit comparison ledger */}
       <div className="overflow-x-auto border border-rule bg-[#FAF6EE]">

@@ -130,9 +130,10 @@ export default function OverviewPage() {
           {[
             { num: '01', href: '/charts/', title: 'Lagna & Divisional Charts (D1–D60)', note: 'Switch between North and South Indian plates, inspect D1 next-sign occupation percentages, browse all 22 Vargas, and export SVG.' },
             { num: '02', href: '/planets/', title: '12-Planet Ephemeris Ledger', note: 'Tropical and sidereal longitudes, speeds, retrograde & combustion states, dignities, and Nakshatra deities for all 12 bodies.' },
-            { num: '03', href: '/nakshatra/', title: 'Birth Nakshatra, Dosh & Daan', note: 'Spirit animal (Yoni), sacred tree/plant, strengths, watch-outs, interests, substances to avoid, birth-default dosh, and chart-specific daan.' },
-            { num: '04', href: '/transits/', title: 'Future Reading (Gochar & Prashna)', note: 'Cast live or future transit charts against natal Moon or Lagna, check Sade Sati, Guru Gochar, Chandrashtama, and active Mahadasha.' },
-            { num: '05', href: '/dasha/', title: 'Vimshottari Mahadasha & Antardasha', note: '120-year sequence derived from exact Moon Nakshatra longitude with clickable Bhukti sub-periods.' },
+            { num: '03', href: '/jaimini/', title: 'Jaimini Sutras, Mandooka Dasha & BPHS Yogas', note: '7 Chara Karakas (AK–DK), Arudha & Upapada Lagna, K.N. Rao Chara Dasha, 96-year Mandooka frog-leap Dasha, and classical BPHS Yogas.' },
+            { num: '04', href: '/nakshatra/', title: 'Birth Nakshatra, Dosh & Daan', note: 'Spirit animal (Yoni), sacred tree/plant, strengths, watch-outs, interests, substances to avoid, birth-default dosh, and chart-specific daan.' },
+            { num: '05', href: '/transits/', title: 'Future Reading (Gochar & Double Transit)', note: 'Live/future transits, K.N. Rao Saturn+Jupiter Double Transit, personal Bhukti/Sade Sati/Guru/Retrograde timeline, and Prashna chart.' },
+            { num: '06', href: '/dasha/', title: 'Vimshottari Mahadasha & Antardasha', note: '120-year sequence derived from exact Moon Nakshatra longitude with clickable Bhukti sub-periods.' },
           ].map((row) => (
             <Link
               key={row.href}
