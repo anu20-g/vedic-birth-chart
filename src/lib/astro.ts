@@ -66,6 +66,7 @@ export interface ChartData {
   lon: number;
   lstDeg: number;
   obliquityDeg: number;
+  houseCusps: number[];
   ascendant: {
     id: string;
     sanskrit: string;
@@ -376,6 +377,90 @@ export function computeVimshottariDasha(moonSiderealLon: number, birthDate: Date
   };
 }
 
+export function computePorphyryCusps(ascSid: number, mcSid: number): number[] {
+  const asc = norm360(ascSid);
+  const mc = norm360(mcSid);
+  const dsc = norm360(asc + 180);
+  const ic = norm360(mc + 180);
+
+  // Trisect each quadrant (in zodiacal order):
+  // H10 (MC) -> H1 (ASC): 10, 11, 12, 1
+  const q10_1 = norm360(asc - mc) / 3;
+  // H1 (ASC) -> H4 (IC): 1, 2, 3, 4
+  const q1_4 = norm360(ic - asc) / 3;
+  // H4 (IC) -> H7 (DSC): 4, 5, 6, 7
+  const q4_7 = norm360(dsc - ic) / 3;
+  // H7 (DSC) -> H10 (MC): 7, 8, 9, 10
+  const q7_10 = norm360(mc - dsc) / 3;
+
+  return [
+    asc,                       // H1
+    norm360(asc + q1_4),       // H2
+    norm360(asc + 2 * q1_4),   // H3
+    ic,                        // H4
+    norm360(ic + q4_7),        // H5
+    norm360(ic + 2 * q4_7),    // H6
+    dsc,                       // H7
+    norm360(dsc + q7_10),      // H8
+    norm360(dsc + 2 * q7_10),  // H9
+    mc,                        // H10
+    norm360(mc + q10_1),       // H11
+    norm360(mc + 2 * q10_1),   // H12
+  ];
+}
+
+export interface HouseSignSplit {
+  house: number;
+  startLon: number;
+  endLon: number;
+  totalSpan: number;
+  primarySignIdx: number;
+  primaryStartDeg: number;
+  primaryEndDeg: number;
+  primaryDeg: number;
+  primaryPct: number;
+  nextSignIdx: number;
+  nextEndDeg: number;
+  nextDeg: number;
+  nextPct: number;
+}
+
+/**
+ * Computes the exact primary zodiac sign & next zodiac sign occupation
+ * inside each unequal quadrant house (startLon -> endLon).
+ */
+export function computeHouseSignSplits(houseCusps: number[]): HouseSignSplit[] {
+  return Array.from({ length: 12 }, (_, idx) => {
+    const startLon = norm360(houseCusps[idx]);
+    const endLon = norm360(houseCusps[(idx + 1) % 12]);
+    const totalSpan = norm360(endLon - startLon);
+    const primarySignIdx = Math.floor(startLon / 30);
+    const primaryStartDeg = startLon % 30;
+    const degToSignEnd = 30 - primaryStartDeg;
+
+    const primaryDeg = Math.min(totalSpan, degToSignEnd);
+    const nextDeg = Math.max(0, totalSpan - primaryDeg);
+    const primaryPct = totalSpan > 0 ? (primaryDeg / totalSpan) * 100 : 100;
+    const nextPct = totalSpan > 0 ? (nextDeg / totalSpan) * 100 : 0;
+
+    return {
+      house: idx + 1,
+      startLon,
+      endLon,
+      totalSpan,
+      primarySignIdx,
+      primaryStartDeg,
+      primaryEndDeg: primaryStartDeg + primaryDeg,
+      primaryDeg,
+      primaryPct,
+      nextSignIdx: (primarySignIdx + 1) % 12,
+      nextEndDeg: nextDeg,
+      nextDeg,
+      nextPct,
+    };
+  });
+}
+
 export function calculateChart(params: {
   utcDate: Date;
   lat: number;
@@ -398,6 +483,7 @@ export function calculateChart(params: {
 
   const ascSidereal = norm360(ascTrop - ayanamsa);
   const mcSidereal = norm360(mcTrop - ayanamsa);
+  const houseCusps = computePorphyryCusps(ascSidereal, mcSidereal);
   const ascSign = Math.floor(ascSidereal / 30);
   const ascDegInSign = ascSidereal % 30;
   const ascNak = getNakshatraInfo(ascSidereal);
@@ -493,6 +579,7 @@ export function calculateChart(params: {
     lon,
     lstDeg,
     obliquityDeg,
+    houseCusps,
     ascendant: {
       id: 'Asc',
       sanskrit: 'Lagna',

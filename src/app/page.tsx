@@ -6,7 +6,7 @@ import { useChart } from '@/components/ChartContext';
 import { BirthForm } from '@/components/BirthForm';
 import { KundliSVG } from '@/components/KundliSVG';
 import { PageMotion } from '@/components/PageMotion';
-import { degToDMS } from '@/lib/astro';
+import { degToDMS, computeHouseSignSplits } from '@/lib/astro';
 
 export default function OverviewPage() {
   const { chart, vargas, chartStyle, showDegrees, showOuter, showNextSignPct, input } = useChart();
@@ -15,7 +15,8 @@ export default function OverviewPage() {
   const d1 = vargas.find((v) => v.key === 'D1');
   const moon = chart?.planets.find((p) => p.id === 'Moon');
   const sun = chart?.planets.find((p) => p.id === 'Sun');
-  const nextPct = d1 ? (d1.ascDegInSign / 30) * 100 : 0;
+  const houseSplits = chart ? computeHouseSignSplits(chart.houseCusps) : [];
+  const nextPct = houseSplits[0]?.nextPct ?? 0;
 
   return (
     <PageMotion>
@@ -75,6 +76,7 @@ export default function OverviewPage() {
                 showDegrees={showDegrees}
                 showOuter={showOuter}
                 showNextSignPct={showNextSignPct}
+                houseSplits={houseSplits}
               />
             )}
 

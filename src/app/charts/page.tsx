@@ -5,7 +5,7 @@ import { motion } from 'framer-motion';
 import { useChart } from '@/components/ChartContext';
 import { KundliSVG } from '@/components/KundliSVG';
 import { PageMotion } from '@/components/PageMotion';
-import { SIGNS } from '@/lib/astro';
+import { SIGNS, computeHouseSignSplits } from '@/lib/astro';
 import { VARGA_LIST } from '@/lib/vargas';
 
 const QUICK_KEYS = ['D1', 'D9', 'MOON', 'SUN', 'D10', 'D2'];
@@ -36,11 +36,7 @@ export default function ChartsPage() {
   const curIdx = VARGA_LIST.findIndex((v) => v.key === activeVarga.key);
   const visiblePlanets = chart.planets.filter((p) => showOuter || p.group === 'Navagraha');
   const spotlight = chart.planets.find((p) => p.id === selectedPlanetId) || visiblePlanets[0];
-
-  const ascDeg = activeVarga.ascDegInSign;
-  const curDeg = 30 - ascDeg;
-  const nextPct = (ascDeg / 30) * 100;
-  const curPct = 100 - nextPct;
+  const houseSplits = computeHouseSignSplits(chart.houseCusps);
 
   const filteredVargas = vargas.filter((v) => {
     if (gridFilter === 'all') return true;
@@ -142,12 +138,13 @@ export default function ChartsPage() {
                 showDegrees={showDegrees || activeVarga.key === 'D1'}
                 showOuter={showOuter}
                 showNextSignPct={showNextSignPct}
+                houseSplits={houseSplits}
                 highlightPlanetId={selectedPlanetId}
               />
               <p className="mt-3 text-xs text-umber leading-relaxed">{activeVarga.desc}</p>
               {activeVarga.key === 'D1' && showNextSignPct && (
                 <p className="mt-1.5 text-[11px] font-mono text-teal">
-                  Teal labels (+Sign %) denote the share of each 30° house occupied by the following zodiac sign.
+                  Teal labels (+Sign %) show each house’s distinct share falling in the next zodiac sign (Sripati / Porphyry quadrant cusps).
                 </p>
               )}
             </motion.div>
@@ -257,7 +254,7 @@ export default function ChartsPage() {
             </div>
           </div>
 
-          {/* D1 Next-Sign House Occupation Breakdown Ledger */}
+          {/* D1 Next-Sign House Occupation Breakdown Ledger (Real Porphyry/Sripati Unequal Cusps) */}
           {activeVarga.key === 'D1' && showNextSignPct && (
             <section className="pt-6 border-t border-ink">
               <div className="flex flex-wrap items-baseline justify-between gap-2 mb-3">
@@ -265,7 +262,7 @@ export default function ChartsPage() {
                   D1 House Sign &amp; Next-Zodiac Occupation Percentage
                 </h2>
                 <span className="font-mono text-xs text-teal">
-                  Primary {curPct.toFixed(1)}% · Next Sign {nextPct.toFixed(1)}% (Lagna {activeVarga.ascDms})
+                  Sripati / Porphyry Quadrant Cusps (ASC {activeVarga.ascDms} · MC {chart.midheaven.dms})
                 </span>
               </div>
               <div className="overflow-x-auto border border-rule bg-[#FAF6EE]">
@@ -273,6 +270,7 @@ export default function ChartsPage() {
                   <thead>
                     <tr>
                       <th>House</th>
+                      <th>Width</th>
                       <th>Primary Sign</th>
                       <th>Primary Span</th>
                       <th>Primary %</th>
@@ -283,22 +281,23 @@ export default function ChartsPage() {
                     </tr>
                   </thead>
                   <tbody>
-                    {Array.from({ length: 12 }, (_, idx) => {
-                      const curSign = SIGNS[(activeVarga.ascSign + idx) % 12];
-                      const nextSign = SIGNS[(activeVarga.ascSign + idx + 1) % 12];
+                    {houseSplits.map((sp) => {
+                      const curSign = SIGNS[sp.primarySignIdx];
+                      const nextSign = SIGNS[sp.nextSignIdx];
                       return (
-                        <tr key={idx}>
-                          <td className="font-mono font-semibold">H{idx + 1}</td>
+                        <tr key={sp.house}>
+                          <td className="font-mono font-semibold">H{sp.house}</td>
+                          <td className="font-mono tabular-nums text-stone">{sp.totalSpan.toFixed(1)}°</td>
                           <td>{curSign.name} <span className="text-stone">({curSign.sanskrit})</span></td>
-                          <td className="font-mono tabular-nums text-umber">{ascDeg.toFixed(2)}° → 30.00° ({curDeg.toFixed(2)}°)</td>
-                          <td className="font-mono tabular-nums font-semibold text-brass">{curPct.toFixed(1)}%</td>
+                          <td className="font-mono tabular-nums text-umber">{sp.primaryStartDeg.toFixed(2)}° → {sp.primaryEndDeg.toFixed(2)}° ({sp.primaryDeg.toFixed(2)}°)</td>
+                          <td className="font-mono tabular-nums font-semibold text-brass">{sp.primaryPct.toFixed(1)}%</td>
                           <td>{nextSign.name} <span className="text-stone">({nextSign.sanskrit})</span></td>
-                          <td className="font-mono tabular-nums text-umber">0.00° → {ascDeg.toFixed(2)}° ({ascDeg.toFixed(2)}°)</td>
-                          <td className="font-mono tabular-nums font-semibold text-teal">{nextPct.toFixed(1)}%</td>
+                          <td className="font-mono tabular-nums text-umber">{sp.nextDeg > 0 ? `0.00° → ${sp.nextEndDeg.toFixed(2)}° (${sp.nextDeg.toFixed(2)}°)` : '—'}</td>
+                          <td className="font-mono tabular-nums font-semibold text-teal">{sp.nextPct.toFixed(1)}%</td>
                           <td>
                             <div className="flex w-28 h-2.5 border border-rule overflow-hidden bg-paper">
-                              <div style={{ width: `${curPct}%` }} className="bg-brass h-full" />
-                              <div style={{ width: `${nextPct}%` }} className="bg-teal h-full" />
+                              <div style={{ width: `${sp.primaryPct}%` }} className="bg-brass h-full" />
+                              <div style={{ width: `${sp.nextPct}%` }} className="bg-teal h-full" />
                             </div>
                           </td>
                         </tr>
@@ -345,7 +344,7 @@ export default function ChartsPage() {
                   </span>
                   <span className="font-mono text-[10px] text-stone">{v.ascSignName.slice(0, 3)}</span>
                 </div>
-                <KundliSVG varga={v} style={chartStyle} showDegrees={false} showOuter={showOuter} showNextSignPct={showNextSignPct} />
+                <KundliSVG varga={v} style={chartStyle} showDegrees={false} showOuter={showOuter} showNextSignPct={showNextSignPct} houseSplits={houseSplits} />
               </button>
             ))}
           </div>

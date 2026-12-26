@@ -2,6 +2,7 @@
 
 import React from 'react';
 import { VargaChart, VargaPlanet } from '@/lib/vargas';
+import { HouseSignSplit } from '@/lib/astro';
 
 const SIGN_ABBR = ['Ar', 'Ta', 'Ge', 'Cn', 'Le', 'Vi', 'Li', 'Sc', 'Sg', 'Cp', 'Aq', 'Pi'];
 
@@ -18,6 +19,7 @@ export function KundliSVG({
   showDegrees = false,
   showOuter = true,
   showNextSignPct = false,
+  houseSplits,
   highlightPlanetId,
   className = '',
   id,
@@ -27,13 +29,21 @@ export function KundliSVG({
   showDegrees?: boolean;
   showOuter?: boolean;
   showNextSignPct?: boolean;
+  houseSplits?: HouseSignSplit[];
   highlightPlanetId?: string | null;
   className?: string;
   id?: string;
 }) {
-  const ascDeg = Number(varga.ascDegInSign || 0);
-  const nextPct = Math.round((ascDeg / 30) * 1000) / 10;
   const showOcc = showNextSignPct && varga.key === 'D1';
+
+  const getNextOccLabel = (houseIdx: number, fallbackSignIdx: number) => {
+    if (houseSplits && houseSplits[houseIdx]) {
+      const sp = houseSplits[houseIdx];
+      return `+${SIGN_ABBR[sp.nextSignIdx]} ${sp.nextPct.toFixed(1)}%`;
+    }
+    const nextPct = Math.round((Number(varga.ascDegInSign || 0) / 30) * 1000) / 10;
+    return `+${SIGN_ABBR[(fallbackSignIdx + 1) % 12]} ${nextPct.toFixed(1)}%`;
+  };
 
   if (style === 'south') {
     const cell = 88;
@@ -53,7 +63,7 @@ export function KundliSVG({
           const y = pad + row * cell;
           const isLagna = s === varga.ascSign;
           const items = varga.bySign[s].filter((p) => showOuter || p.group === 'Navagraha');
-          const nextAbbr = SIGN_ABBR[(s + 1) % 12];
+          const houseIdx = (s - varga.ascSign + 12) % 12;
 
           return (
             <g key={s}>
@@ -77,7 +87,7 @@ export function KundliSVG({
               </text>
               {showOcc && (
                 <text x={x + cell - 5} y={y + cell - 6} textAnchor="end" fontSize="7.8" fontWeight="600" fill="#1B5450" fontFamily="var(--font-mono)">
-                  +{nextAbbr} {nextPct.toFixed(1)}%
+                  {getNextOccLabel(houseIdx, s)}
                 </text>
               )}
               {items.map((p, i) => {
@@ -148,7 +158,6 @@ export function KundliSVG({
       {Array.from({ length: 12 }, (_, idx) => {
         const h = idx + 1;
         const curSignIdx = (varga.ascSign + idx) % 12;
-        const nextAbbr = SIGN_ABBR[(curSignIdx + 1) % 12];
         const pos = housePos[idx];
         const items = varga.byHouse[idx].filter((p) => showOuter || p.group === 'Navagraha');
         const perRow = h === 1 || h === 4 || h === 7 || h === 10 ? 3 : 2;
@@ -164,7 +173,7 @@ export function KundliSVG({
             </text>
             {showOcc && (
               <text x={pos.ox} y={pos.oy} textAnchor="middle" dominantBaseline="central" fontSize="8.2" fontWeight="700" fill="#1B5450" fontFamily="var(--font-mono)">
-                +{nextAbbr} {nextPct.toFixed(1)}%
+                {getNextOccLabel(idx, curSignIdx)}
               </text>
             )}
             {rows.map((row, rIdx) => (
