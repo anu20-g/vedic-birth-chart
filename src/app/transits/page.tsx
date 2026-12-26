@@ -199,16 +199,16 @@ export default function TransitsPage() {
 
       {/* Retrograde Obstacles Section (Already Happened · Active · Upcoming) */}
       <section className="mt-10 pt-6 border-t border-ink">
-        <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 mb-4">
+        <div className="space-y-3 mb-4">
           <div>
             <p className="text-[10px] font-mono uppercase tracking-[0.14em] text-vermilion">
-              Retrograde Stations (−15 Months to +18 Months)
+              Sky Retrograde Stations (−15 Mo to +18 Mo) · Mapped to {chart.ascendant.signName} Lagna
             </p>
             <h2 className="font-serif text-2xl sm:text-3xl font-semibold text-ink mt-0.5">
               Obstacles Timeline (Past, Active &amp; Upcoming Retrogrades)
             </h2>
             <p className="text-xs text-umber mt-1">
-              Exact retrograde-to-direct station windows computed directly from VSOP87 geocentric velocity flips (`dλ/dt &lt; 0`).
+              Station dates are universal sky events computed from VSOP87 geocentric velocity flips (<code className="font-mono bg-paper px-1 border border-rule">dλ/dt &lt; 0</code>). House impacts and personal trigger badges below update uniquely for the loaded birth chart.
             </p>
           </div>
           <div className="flex flex-wrap gap-1.5">
@@ -216,13 +216,13 @@ export default function TransitsPage() {
               ['all', `All (${retroWindows.length})`],
               ['active', `Active (${retroWindows.filter((w) => w.status === 'active').length})`],
               ['upcoming', `Upcoming (${retroWindows.filter((w) => w.status === 'upcoming').length})`],
-              ['past', `Already Happened (${retroWindows.filter((w) => w.status === 'past').length})`],
+              ['past', `Past (${retroWindows.filter((w) => w.status === 'past').length})`],
             ] as const).map(([f, label]) => (
               <button
                 key={f}
                 type="button"
                 onClick={() => { setRetroFilter(f); setOpenRetroIdx(null); }}
-                className={`px-2.5 py-1 text-xs font-mono border ${
+                className={`px-2.5 py-1 text-xs font-mono border whitespace-nowrap ${
                   retroFilter === f ? 'bg-ink text-parchment border-ink' : 'bg-paper text-umber border-rule hover:border-ink'
                 }`}
               >
@@ -265,8 +265,24 @@ export default function TransitsPage() {
                       <span className="block text-[10px] text-stone">{w.durationDays} days · {w.startSign}{w.endSign !== w.startSign ? ` ↔ ${w.endSign}` : ''}</span>
                     </div>
 
-                    <div className="md:col-span-3 text-xs text-umber">
-                      H{w.houseFromMoon} from Moon · H{w.houseFromLagna} from Lagna
+                    <div className="md:col-span-3 text-xs text-umber space-y-1">
+                      <div>H{w.houseFromMoon} from Moon · H{w.houseFromLagna} from Lagna</div>
+                      {w.personalTags.length > 0 && (
+                        <div className="flex flex-wrap gap-1">
+                          {w.personalTags.map((tag) => (
+                            <span
+                              key={tag}
+                              className={`text-[10px] font-mono px-1.5 py-0.5 border ${
+                                w.impactLevel === 'high'
+                                  ? 'border-vermilion/50 bg-vermilionSoft text-vermilion'
+                                  : 'border-brass/50 bg-brassSoft text-brass'
+                              }`}
+                            >
+                              {tag}
+                            </span>
+                          ))}
+                        </div>
+                      )}
                     </div>
 
                     <div className="md:col-span-4 flex flex-wrap items-center justify-between md:justify-end gap-2">

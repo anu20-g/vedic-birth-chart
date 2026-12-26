@@ -14,6 +14,8 @@ export interface RetrogradeWindow {
   endSign: string;
   houseFromMoon: number;
   houseFromLagna: number;
+  impactLevel: 'high' | 'medium' | 'general';
+  personalTags: string[];
   obstacleTheme: string;
   scientificCause: string;
   orbitalNote: string;
@@ -150,6 +152,25 @@ export function scanRetrogradeWindows(
             : activeStart.getTime() > refMs ? 'upcoming'
               : 'active';
 
+        // Personal natal impact evaluation unique to this birth chart
+        const natalSamePlanet = natalChart.planets.find((p) => p.id === cfg.id);
+        const natalInSign = natalChart.planets.filter((p) => p.group === 'Navagraha' && p.signIdx === sSignIdx);
+        const activeDasha = natalChart.dasha.periods.find(
+          (d) => refMs >= d.start.getTime() && refMs < d.end.getTime()
+        );
+        const personalTags: string[] = [];
+        if (activeDasha?.lord === cfg.id) personalTags.push(`Active ${cfg.id} Mahadasha`);
+        if (natalSamePlanet?.isRetrograde) personalTags.push(`Natal ${cfg.id} (R) Reactivation`);
+        if (natalInSign.length > 0) personalTags.push(`Over Natal ${natalInSign.map((x) => x.abbr).join('/')}`);
+        if ([6, 8, 12].includes(houseFromMoon) || [6, 8, 12].includes(houseFromLagna)) personalTags.push('Dusthana House');
+        if (houseFromMoon === 1) personalTags.push('On Natal Moon');
+        if (houseFromLagna === 1) personalTags.push('On Natal Lagna');
+
+        const impactLevel: RetrogradeWindow['impactLevel'] =
+          personalTags.some((t) => t.startsWith('Active') || t.startsWith('On Natal') || t.startsWith('Over Natal')) ? 'high'
+            : personalTags.length > 0 ? 'medium'
+              : 'general';
+
         // Filter out edge-truncated very short segments (< 10 days)
         if (durationDays >= 10 && midSignIdx >= 0) {
           results.push({
@@ -165,7 +186,9 @@ export function scanRetrogradeWindows(
             endSign: SIGNS[eSignIdx].name,
             houseFromMoon,
             houseFromLagna,
-            obstacleTheme: `${cfg.theme} Most felt in House ${houseFromMoon} from Moon (${HOUSE_DOMAIN[houseFromMoon]}) and House ${houseFromLagna} from Lagna (${HOUSE_DOMAIN[houseFromLagna]}).`,
+            impactLevel,
+            personalTags,
+            obstacleTheme: `${cfg.theme} For this chart (${natalChart.ascendant.signName} Lagna), it strikes House ${houseFromMoon} from Moon (${HOUSE_DOMAIN[houseFromMoon]}) and House ${houseFromLagna} from Lagna (${HOUSE_DOMAIN[houseFromLagna]}).${personalTags.length ? ` Personal triggers: ${personalTags.join(', ')}.` : ''}`,
             scientificCause: cfg.science,
             orbitalNote: cfg.orbitalNote,
           });
@@ -186,6 +209,14 @@ export function scanRetrogradeWindows(
       const houseFromLagna = ((sSignIdx - natalAscSign + 12) % 12) + 1;
       const durationDays = Math.round((endDate.getTime() - activeStart.getTime()) / 86400000);
       if (durationDays >= 10) {
+        const natalSamePlanet = natalChart.planets.find((p) => p.id === cfg.id);
+        const natalInSign = natalChart.planets.filter((p) => p.group === 'Navagraha' && p.signIdx === sSignIdx);
+        const personalTags: string[] = [];
+        if (natalSamePlanet?.isRetrograde) personalTags.push(`Natal ${cfg.id} (R) Reactivation`);
+        if (natalInSign.length > 0) personalTags.push(`Over Natal ${natalInSign.map((x) => x.abbr).join('/')}`);
+        if ([6, 8, 12].includes(houseFromMoon) || [6, 8, 12].includes(houseFromLagna)) personalTags.push('Dusthana House');
+        const impactLevel: RetrogradeWindow['impactLevel'] =
+          personalTags.some((t) => t.startsWith('Over Natal')) ? 'high' : personalTags.length > 0 ? 'medium' : 'general';
         results.push({
           planet: cfg.id,
           sanskrit: cfg.sanskrit,
@@ -199,7 +230,9 @@ export function scanRetrogradeWindows(
           endSign: SIGNS[sSignIdx].name,
           houseFromMoon,
           houseFromLagna,
-          obstacleTheme: `${cfg.theme} Most felt in House ${houseFromMoon} from Moon (${HOUSE_DOMAIN[houseFromMoon]}) and House ${houseFromLagna} from Lagna (${HOUSE_DOMAIN[houseFromLagna]}).`,
+          impactLevel,
+          personalTags,
+          obstacleTheme: `${cfg.theme} For this chart (${natalChart.ascendant.signName} Lagna), it strikes House ${houseFromMoon} from Moon (${HOUSE_DOMAIN[houseFromMoon]}) and House ${houseFromLagna} from Lagna (${HOUSE_DOMAIN[houseFromLagna]}).`,
           scientificCause: cfg.science,
           orbitalNote: cfg.orbitalNote,
         });
