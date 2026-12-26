@@ -1,0 +1,172 @@
+'use client';
+
+import React, { useMemo } from 'react';
+import { useChart } from '@/components/ChartContext';
+import { PageMotion } from '@/components/PageMotion';
+import { NAKSHATRA_PROFILES, computeDaanRecommendations } from '@/lib/nakshatraProfile';
+
+export default function NakshatraPage() {
+  const { chart } = useChart();
+
+  const moon = chart?.planets.find((p) => p.id === 'Moon');
+  const profile = moon ? NAKSHATRA_PROFILES[moon.nakshatra] : null;
+  const daanList = useMemo(() => (chart ? computeDaanRecommendations(chart) : []), [chart]);
+
+  if (!chart || !moon || !profile) return null;
+
+  const doshStyle =
+    profile.birthDosh.severity === 'significant'
+      ? 'border-vermilion bg-vermilionSoft text-vermilion'
+      : profile.birthDosh.severity === 'mild'
+        ? 'border-brass bg-brassSoft text-brass'
+        : 'border-teal/50 bg-tealSoft text-teal';
+
+  return (
+    <PageMotion>
+      <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 pb-5 border-b border-ink">
+        <div>
+          <p className="text-[10px] font-mono uppercase tracking-[0.14em] text-vermilion">
+            Folio 03 · Janma Nakshatra Profile
+          </p>
+          <h1 className="font-serif text-3xl sm:text-4xl font-semibold text-ink mt-1">
+            {profile.name} Nakshatra · Pada {moon.pada}
+          </h1>
+          <p className="text-sm text-umber mt-1">
+            Derived strictly from your birth Moon ({moon.signName} {moon.dms}), independent of other planets.
+          </p>
+        </div>
+        <div className="font-mono text-xs text-umber tabular-nums">
+          Lord: <strong className="text-ink">{moon.nakLord}</strong> · Gana: <strong className="text-ink">{profile.gana}</strong> · Deity: <strong className="text-ink">{profile.deity}</strong>
+        </div>
+      </div>
+
+      {/* Birth-Default Nakshatra Dosh Banner */}
+      <section className={`mt-6 border p-4 sm:p-5 ${doshStyle}`}>
+        <div className="flex flex-wrap items-baseline justify-between gap-2">
+          <span className="text-[10px] font-mono uppercase tracking-[0.14em] font-semibold">
+            Birth-Default Nakshatra Dosh
+          </span>
+          <span className="font-mono text-xs uppercase font-bold">
+            {profile.birthDosh.severity === 'significant' ? 'Requires Shanti Attention' : profile.birthDosh.severity === 'mild' ? 'Mild Consideration' : 'Clear / Auspicious'}
+          </span>
+        </div>
+        <h2 className="font-serif text-2xl font-semibold mt-1">{profile.birthDosh.name}</h2>
+        <p className="text-sm mt-1 opacity-90">{profile.birthDosh.note}</p>
+      </section>
+
+      {/* Core Birth-Star Identity Ledger (Spirit Animal, Sacred Tree, Symbol) */}
+      <section className="grid grid-cols-1 md:grid-cols-3 border-b border-rule divide-y md:divide-y-0 md:divide-x divide-rule mt-6 pb-6">
+        <div className="py-3 md:py-0 md:pr-6">
+          <p className="text-[10px] font-mono uppercase tracking-[0.14em] text-stone">Spirit Animal (Yoni)</p>
+          <p className="font-serif text-2xl font-semibold text-ink mt-1">{profile.yoniAnimal}</p>
+          <p className="text-xs font-mono text-umber mt-1">Polarity: {profile.yoniPair}</p>
+        </div>
+        <div className="py-3 md:py-0 md:px-6">
+          <p className="text-[10px] font-mono uppercase tracking-[0.14em] text-stone">Sacred Tree / Plant (Vriksha)</p>
+          <p className="font-serif text-2xl font-semibold text-ink mt-1">{profile.sacredTree}</p>
+          <p className="text-xs text-umber mt-1">{profile.botanicalNote}</p>
+        </div>
+        <div className="py-3 md:py-0 md:pl-6">
+          <p className="text-[10px] font-mono uppercase tracking-[0.14em] text-stone">Traditional Symbol &amp; Deity</p>
+          <p className="font-serif text-2xl font-semibold text-ink mt-1">{profile.symbol}</p>
+          <p className="text-xs text-umber mt-1">Presiding Deity: {profile.deity} · {profile.gana} Gana</p>
+        </div>
+      </section>
+
+      {/* Pros, Cons, Interests & Harmful/Avoid Substances */}
+      <section className="grid grid-cols-1 md:grid-cols-2 gap-6 mt-6">
+        <div className="bg-paper border border-rule p-5">
+          <h3 className="font-serif text-xl font-semibold text-teal pb-2 border-b border-rule">
+            Strengths (Pros)
+          </h3>
+          <ul className="mt-3 space-y-2 text-sm text-ink list-disc list-inside">
+            {profile.pros.map((item) => (
+              <li key={item}>{item}</li>
+            ))}
+          </ul>
+        </div>
+
+        <div className="bg-paper border border-rule p-5">
+          <h3 className="font-serif text-xl font-semibold text-vermilion pb-2 border-b border-rule">
+            Watch-Outs (Cons)
+          </h3>
+          <ul className="mt-3 space-y-2 text-sm text-ink list-disc list-inside">
+            {profile.cons.map((item) => (
+              <li key={item}>{item}</li>
+            ))}
+          </ul>
+        </div>
+
+        <div className="bg-[#FAF6EE] border border-rule p-5">
+          <h3 className="font-serif text-xl font-semibold text-ink pb-2 border-b border-rule">
+            Natural Interests &amp; Affinities
+          </h3>
+          <ul className="mt-3 space-y-2 text-sm text-umber list-disc list-inside">
+            {profile.interests.map((item) => (
+              <li key={item}>{item}</li>
+            ))}
+          </ul>
+        </div>
+
+        <div className="bg-[#FAF6EE] border border-vermilion/40 p-5">
+          <h3 className="font-serif text-xl font-semibold text-vermilion pb-2 border-b border-rule">
+            Substances &amp; Triggers to Avoid
+          </h3>
+          <ul className="mt-3 space-y-2 text-sm text-umber list-disc list-inside">
+            {profile.avoidSubstances.map((item) => (
+              <li key={item}>{item}</li>
+            ))}
+          </ul>
+        </div>
+      </section>
+
+      {/* Personalized Daan Ledger (House, Lord, Rashi & Planetary Amalgamations) */}
+      <section className="mt-10 pt-6 border-t border-ink">
+        <div className="flex flex-wrap items-baseline justify-between gap-2 mb-4">
+          <div>
+            <p className="text-[10px] font-mono uppercase tracking-[0.14em] text-brass">
+              Chart-Specific Charitable Remedies
+            </p>
+            <h2 className="font-serif text-2xl sm:text-3xl font-semibold text-ink mt-0.5">
+              Recommended Daan (By Nakshatra, House, Lord &amp; Conjunctions)
+            </h2>
+          </div>
+          <span className="font-mono text-xs text-stone">{daanList.length} remedies derived from chart</span>
+        </div>
+
+        <div className="overflow-x-auto border border-rule bg-[#FAF6EE]">
+          <table className="ledger-table">
+            <thead>
+              <tr>
+                <th>Priority</th>
+                <th>Category</th>
+                <th>Chart Basis (Trigger)</th>
+                <th>Recommended Daan</th>
+                <th>Preferred Day</th>
+              </tr>
+            </thead>
+            <tbody>
+              {daanList.map((d, i) => (
+                <tr key={`${d.category}-${i}`}>
+                  <td className="font-mono text-[11px] uppercase font-bold">
+                    <span className={d.priority === 'high' ? 'text-vermilion' : d.priority === 'medium' ? 'text-brass' : 'text-teal'}>
+                      {d.priority}
+                    </span>
+                  </td>
+                  <td className="font-medium text-ink">{d.category}</td>
+                  <td className="text-umber whitespace-normal min-w-[200px]">{d.trigger}</td>
+                  <td className="text-ink whitespace-normal min-w-[240px]">{d.remedy}</td>
+                  <td className="font-mono text-xs text-umber">{d.day}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+
+        <p className="mt-3 text-[11px] text-stone">
+          Traditional Jyotish guidance based on classical Nakshatra Yoni/Vriksha lore and Parashari Daan principles. Intended for cultural and reflective study, not medical advice.
+        </p>
+      </section>
+    </PageMotion>
+  );
+}
