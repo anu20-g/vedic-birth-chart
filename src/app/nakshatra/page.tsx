@@ -4,6 +4,7 @@ import React, { useMemo, useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { useChart } from '@/components/ChartContext';
 import { PageMotion } from '@/components/PageMotion';
+import { ScienceNote } from '@/components/ScienceNote';
 import { NAKSHATRA_PROFILES, computeDaanRecommendations } from '@/lib/nakshatraProfile';
 
 export default function NakshatraPage() {
@@ -54,6 +55,14 @@ export default function NakshatraPage() {
         </div>
         <h2 className="font-serif text-2xl font-semibold mt-1">{profile.birthDosh.name}</h2>
         <p className="text-sm mt-1 opacity-90">{profile.birthDosh.note}</p>
+        <div className="mt-3">
+          <ScienceNote
+            label="Why does Nakshatra Dosh happen? (Scientific & Structural Context)"
+            title="Lunar Mansion Partitioning (27 × 13°20') & Elemental Junctions"
+            explanation="The 360° sidereal ecliptic is divided into 27 equal lunar mansions of 13°20′ (13.333°), closely matching the Moon’s 27.32-day sidereal orbital period (~1 mansion per day). Traditional Gandmool doshas occur specifically at the 3 exact geometric junctions where a 30° sign boundary and a Nakshatra boundary coincide simultaneously (Pisces–Aries, Cancer–Leo, Scorpio–Sagittarius). Spirit animal (Yoni), tree (Vriksha), and Daan traditions encode mnemonic, ecological, and behavioral-restraint practices linked to each star rather than a physical force."
+            formula="Nakshatra_index = floor(λ_Moon_sidereal / (360° / 27))   |   Pada = floor(offset / 3°20′) + 1"
+          />
+        </div>
       </section>
 
       {/* Core Birth-Star Identity Ledger (Spirit Animal, Sacred Tree, Symbol) */}

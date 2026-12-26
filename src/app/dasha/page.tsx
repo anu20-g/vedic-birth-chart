@@ -3,6 +3,7 @@
 import React, { useState } from 'react';
 import { useChart } from '@/components/ChartContext';
 import { PageMotion } from '@/components/PageMotion';
+import { ScienceNote } from '@/components/ScienceNote';
 
 const fmt = (d: Date) => d.toISOString().slice(0, 10);
 
@@ -114,6 +115,14 @@ export default function DashaPage() {
             </table>
           </div>
         </div>
+      </div>
+      <div className="mt-4">
+        <ScienceNote
+          label="How is Vimshottari Dasha calculated? (Math & Science)"
+          title="Proportional Lunar Interpolation Over a 120-Year Sequence"
+          explanation="Vimshottari Dasha uses the Moon’s exact fractional position inside its birth Nakshatra (0 to 13°20′) as a clock hand. The remaining fraction multiplied by that Nakshatra lord’s assigned span gives the birth balance; the remaining 8 Mahadashas follow in a fixed 120-year cyclic sum (7+20+6+10+7+18+16+19+17 = 120). Each Antardasha (Bhukti) scales proportionally to the product of both lords divided by 120."
+          formula="Balance = (1 − frac_in_Nak) × Years_lord   |   Bhukti = (Years_Maha × Years_Antara) / 120"
+        />
       </div>
     </PageMotion>
   );

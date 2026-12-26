@@ -5,6 +5,7 @@ import { motion } from 'framer-motion';
 import { useChart } from '@/components/ChartContext';
 import { KundliSVG } from '@/components/KundliSVG';
 import { PageMotion } from '@/components/PageMotion';
+import { ScienceNote } from '@/components/ScienceNote';
 import { SIGNS, computeHouseSignSplits } from '@/lib/astro';
 import { VARGA_LIST } from '@/lib/vargas';
 
@@ -305,6 +306,14 @@ export default function ChartsPage() {
                     })}
                   </tbody>
                 </table>
+              </div>
+              <div className="mt-3">
+                <ScienceNote
+                  label="Why are house percentages different? (Science)"
+                  title="Unequal Quadrant Geometry (Sripati / Porphyry Cusps)"
+                  explanation="Because Earth’s axis is tilted 23.44° to the ecliptic plane, the Midheaven (MC — local meridian crossing) and Ascendant (ASC — eastern horizon crossing) are rarely exactly 90° apart in ecliptic longitude at non-equatorial latitudes. Trisecting each quadrant (MC→ASC, ASC→IC, IC→DESC, DESC→MC) yields houses with distinct degree widths, so each house overlaps the next zodiac sign by a different percentage."
+                  formula="Q₁ = (IC − ASC)/3   |   Q₂ = (DESC − IC)/3   |   Primary % = min(span, 30° − startDeg) / span × 100"
+                />
               </div>
             </section>
           )}

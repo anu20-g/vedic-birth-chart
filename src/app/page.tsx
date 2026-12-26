@@ -6,6 +6,7 @@ import { useChart } from '@/components/ChartContext';
 import { BirthForm } from '@/components/BirthForm';
 import { KundliSVG } from '@/components/KundliSVG';
 import { PageMotion } from '@/components/PageMotion';
+import { ScienceNote } from '@/components/ScienceNote';
 import { degToDMS, computeHouseSignSplits } from '@/lib/astro';
 
 export default function OverviewPage() {
@@ -110,6 +111,16 @@ export default function OverviewPage() {
             </div>
           ))}
         </section>
+      )}
+      {chart && (
+        <div className="mt-4">
+          <ScienceNote
+            label="Why do Sidereal (Vedic) & Tropical longitudes differ? (Science)"
+            title="Axial Precession of the Earth (Ayanamsa)"
+            explanation="Earth’s rotational axis wobbles like a spinning top over a ~25,772-year cycle due to solar and lunar gravitational torque on Earth’s equatorial bulge. This shifts the vernal equinox westward by ~50.29 arcseconds per year relative to fixed background stars. Vedic (sidereal) astrology subtracts this cumulative shift — the Lahiri (Chitrapaksha) Ayanamsa — from tropical longitudes so zodiac signs stay aligned with physical constellations."
+            formula="λ_sidereal = (λ_tropical − Ayanamsa) mod 360°   |   Precession rate ≈ 50.29″ / year"
+          />
+        </div>
       )}
 
       {/* Editorial Chapter Index linking consistently to every inner route */}

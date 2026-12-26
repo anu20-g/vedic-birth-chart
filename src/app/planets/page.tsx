@@ -3,6 +3,7 @@
 import React, { useState } from 'react';
 import { useChart } from '@/components/ChartContext';
 import { PageMotion } from '@/components/PageMotion';
+import { ScienceNote } from '@/components/ScienceNote';
 import { degToDMS } from '@/lib/astro';
 
 export default function PlanetsPage() {
@@ -159,6 +160,14 @@ export default function PlanetsPage() {
             <div className="flex justify-between"><dt className="text-stone">Combust</dt><dd className="font-mono">{active.isCombust ? 'Yes (Asta)' : 'No'}</dd></div>
           </dl>
         </aside>
+      </div>
+      <div className="mt-4">
+        <ScienceNote
+          label="How are longitude, retrograde & combustion computed? (Science)"
+          title="Geocentric Ecliptic Vectors, Velocity Derivatives & Solar Elongation"
+          explanation="Each planet’s position is computed from VSOP87/ELP2000 heliocentric series transformed into Earth-centered ecliptic coordinates corrected for light-time and aberration. Retrograde (R) flags trigger whenever finite-difference apparent velocity dλ/dt < 0. Combustion (C) flags trigger when a planet’s angular elongation from the Sun falls inside its classical visibility arc (lost in solar glare after sunset/before sunrise)."
+          formula="Speed = (λ(t+1h) − λ(t−1h)) / 2h × 24h   |   Combust if |λ_planet − λ_Sun| ≤ orb"
+        />
       </div>
     </PageMotion>
   );
