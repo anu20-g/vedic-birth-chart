@@ -1,0 +1,83 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  --font-serif: 'Cormorant Garamond', Georgia, serif;
+  --font-sans: 'DM Sans', system-ui, -apple-system, sans-serif;
+  --font-mono: 'JetBrains Mono', ui-monospace, monospace;
+}
+
+@layer base {
+  html, body {
+    background-color: #F6F1E7;
+    color: #1C1917;
+    font-family: var(--font-sans);
+    -webkit-font-smoothing: antialiased;
+  }
+
+  h1, h2, h3, .font-display {
+    font-family: var(--font-serif);
+    letter-spacing: -0.01em;
+  }
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Archival form inputs */
+.almanac-input {
+  width: 100%;
+  background: #FAF6EE;
+  border: 1px solid #C5B89E;
+  border-radius: 2px;
+  padding: 0.55rem 0.7rem;
+  font-size: 0.9rem;
+  color: #1C1917;
+  outline: none;
+  transition: border-color 0.15s ease;
+}
+
+.almanac-input:focus {
+  border-color: #B03A1E;
+  background: #FFFDF8;
+}
+
+/* Ruled ledger tables */
+.ledger-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.84rem;
+}
+
+.ledger-table th {
+  text-align: left;
+  font-size: 0.68rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: #736A61;
+  border-bottom: 1.5px solid #1C1917;
+  padding: 0.65rem 0.6rem;
+  white-space: nowrap;
+}
+
+.ledger-table td {
+  padding: 0.6rem 0.6rem;
+  border-bottom: 1px solid #DED4C0;
+  white-space: nowrap;
+}
+
+.ledger-table tbody tr:hover {
+  background-color: #EFE8DA;
+}
+
+@media print {
+  header, nav, .no-print {
+    display: none !important;
+  }
+  body {
+    background: #ffffff;
+  }
+}
