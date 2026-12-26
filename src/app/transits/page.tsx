@@ -48,9 +48,8 @@ export default function TransitsPage() {
 
   if (!chart || !gochar) return null;
 
-  const filteredEvents = personalEvents
-    .filter((ev) => eventFilter === 'all' || ev.status === eventFilter)
-    .filter((ev) => kindFilter === 'all' || ev.kind === kindFilter);
+  const byKind = personalEvents.filter((ev) => kindFilter === 'all' || ev.kind === kindFilter);
+  const filteredEvents = byKind.filter((ev) => eventFilter === 'all' || ev.status === eventFilter);
   const fmtDate = (d: Date) => d.toISOString().slice(0, 10);
 
   const d1 = vargas.find((v) => v.key === 'D1')!;
@@ -217,10 +216,10 @@ export default function TransitsPage() {
 
           <div className="flex flex-wrap gap-1.5">
             {([
-              ['all', `All (${personalEvents.length})`],
-              ['active', `Active (${personalEvents.filter((w) => w.status === 'active').length})`],
-              ['upcoming', `Upcoming (${personalEvents.filter((w) => w.status === 'upcoming').length})`],
-              ['past', `Past (${personalEvents.filter((w) => w.status === 'past').length})`],
+              ['all', `All (${byKind.length})`],
+              ['active', `Active (${byKind.filter((w) => w.status === 'active').length})`],
+              ['upcoming', `Upcoming (${byKind.filter((w) => w.status === 'upcoming').length})`],
+              ['past', `Past (${byKind.filter((w) => w.status === 'past').length})`],
             ] as const).map(([f, label]) => (
               <button
                 key={f}
