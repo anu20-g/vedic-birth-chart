@@ -614,28 +614,66 @@ export default function MatchPage() {
 
       {/* 4. Jaimini Marriage Locks (AK, DK, UL, AL) */}
       <section className="mt-10 pt-6 border-t border-ink">
-        <h2 className="font-serif text-2xl sm:text-3xl font-semibold text-ink mb-3">
-          Jaimini Marriage Locks (AK, DK, Upapada &amp; Arudha Lagna)
-        </h2>
+        <div className="mb-3">
+          <h2 className="font-serif text-2xl sm:text-3xl font-semibold text-ink">
+            Jaimini Marriage Locks (AK, DK, Upapada &amp; Arudha Lagna)
+          </h2>
+          <p className="text-xs text-umber mt-1 max-w-3xl">
+            A classical Vedic check that looks at 4 personal markers in each birth chart to see whether the two people naturally feel like “the right match” for marriage and how the world sees them.
+          </p>
+        </div>
         <div className="overflow-x-auto border border-rule bg-[#FAF6EE]">
           <table className="ledger-table">
             <thead>
               <tr>
-                <th>Indicator</th>
-                <th>Meaning</th>
+                <th>Code</th>
+                <th>What It Means (Simple Terms)</th>
                 <th>{inputA.name || 'Candidate A'}</th>
                 <th>{bName || 'Candidate B'}</th>
               </tr>
             </thead>
             <tbody>
-              <tr><td className="font-mono font-bold text-vermilion">AK</td><td className="text-stone">Atmakaraka (Soul Axis)</td><td className="font-mono">{report.jaiminiMatch.akA}</td><td className="font-mono">{report.jaiminiMatch.akB}</td></tr>
-              <tr><td className="font-mono font-bold text-teal">DK</td><td className="text-stone">Darakaraka (Spouse Significator)</td><td className="font-mono">{report.jaiminiMatch.dkA}</td><td className="font-mono">{report.jaiminiMatch.dkB}</td></tr>
-              <tr><td className="font-mono font-bold text-brass">UL</td><td className="text-stone">Upapada Lagna (Marriage Institution)</td><td className="font-mono">{report.jaiminiMatch.ulA}</td><td className="font-mono">{report.jaiminiMatch.ulB}</td></tr>
-              <tr><td className="font-mono font-bold text-ink">AL</td><td className="text-stone">Arudha Lagna (Social Perception)</td><td className="font-mono">{report.jaiminiMatch.alA}</td><td className="font-mono">{report.jaiminiMatch.alB}</td></tr>
+              <tr>
+                <td className="font-mono font-bold text-vermilion">AK</td>
+                <td className="whitespace-normal min-w-[230px]">
+                  <strong className="text-ink">Atmakaraka</strong>
+                  <span className="block text-[11px] text-umber">Your core life lesson and main personal growth theme in this lifetime (highest-degree planet).</span>
+                </td>
+                <td className="font-mono">{report.jaiminiMatch.akA}</td>
+                <td className="font-mono">{report.jaiminiMatch.akB}</td>
+              </tr>
+              <tr>
+                <td className="font-mono font-bold text-teal">DK</td>
+                <td className="whitespace-normal min-w-[230px]">
+                  <strong className="text-ink">Darakaraka (Spouse Planet)</strong>
+                  <span className="block text-[11px] text-umber">Describes the personality and vibe of the partner your chart points toward (lowest-degree planet).</span>
+                </td>
+                <td className="font-mono">{report.jaiminiMatch.dkA}</td>
+                <td className="font-mono">{report.jaiminiMatch.dkB}</td>
+              </tr>
+              <tr>
+                <td className="font-mono font-bold text-brass">UL</td>
+                <td className="whitespace-normal min-w-[230px]">
+                  <strong className="text-ink">Upapada Lagna (Marriage Point)</strong>
+                  <span className="block text-[11px] text-umber">Shows the actual setting, style, and stability of your committed marriage.</span>
+                </td>
+                <td className="font-mono">{report.jaiminiMatch.ulA}</td>
+                <td className="font-mono">{report.jaiminiMatch.ulB}</td>
+              </tr>
+              <tr>
+                <td className="font-mono font-bold text-ink">AL</td>
+                <td className="whitespace-normal min-w-[230px]">
+                  <strong className="text-ink">Arudha Lagna (Public Image)</strong>
+                  <span className="block text-[11px] text-umber">How friends, family, and society naturally view each person from the outside.</span>
+                </td>
+                <td className="font-mono">{report.jaiminiMatch.alA}</td>
+                <td className="font-mono">{report.jaiminiMatch.alB}</td>
+              </tr>
             </tbody>
           </table>
         </div>
-        <div className="mt-3 border-l-2 border-teal bg-tealSoft/50 border-t border-r border-b border-rule p-3.5 text-xs space-y-1">
+        <div className="mt-3 border-l-2 border-teal bg-tealSoft/50 border-t border-r border-b border-rule p-3.5 text-xs space-y-1.5 leading-relaxed">
+          <p className="font-mono text-[10px] uppercase tracking-[0.12em] text-teal font-bold">What Matches Between These Two Charts</p>
           {report.jaiminiMatch.crossLinks.map((cl) => <p key={cl}>• {cl}</p>)}
         </div>
       </section>
@@ -683,11 +721,14 @@ export default function MatchPage() {
       {/* 6. Cross-Chart Angular Aspects & House Overlays */}
       <section className="mt-10 pt-6 border-t border-ink space-y-6">
         <div>
-          <h2 className="font-serif text-2xl sm:text-3xl font-semibold text-ink mb-3">
+          <h2 className="font-serif text-2xl sm:text-3xl font-semibold text-ink">
             Cross-Chart Angular Synastry Aspects ({report.synastryAspects.length})
           </h2>
+          <p className="text-xs text-umber mt-1 mb-2 max-w-3xl">
+            Checks exact degree angles between both people’s key love planets (within 5–8°). Smaller “orb” numbers mean a stronger everyday feeling. Quick key: <strong>0° Blend</strong> · <strong>180° Mirror/Pull</strong> · <strong>120° Easy Flow</strong> · <strong>60° Friendly</strong> · <strong>90° Spark + Tension</strong>. (For all 81 planet pairs — even wider angles — see Chapter IV below.)
+          </p>
           {report.synastryAspects.length === 0 ? (
-            <p className="text-xs text-stone border border-rule bg-paper p-4">No tight classical orb aspects between key romantic planets.</p>
+            <p className="text-xs text-stone border border-rule bg-paper p-4">No tight degree-to-degree aspects within 5–8° between the core love planets. Check Chapter IV below for whole-sign interactions.</p>
           ) : (
             <div className="overflow-x-auto border border-rule bg-[#FAF6EE]">
               <table className="ledger-table">
@@ -696,16 +737,16 @@ export default function MatchPage() {
                     <th>Aspect Pair</th>
                     <th>Angle</th>
                     <th>Orb</th>
-                    <th>Interpretation</th>
+                    <th>What It Means in Simple Terms</th>
                   </tr>
                 </thead>
                 <tbody>
                   {report.synastryAspects.map((a, i) => (
                     <tr key={`${a.pair}-${i}`}>
-                      <td className={`font-mono font-semibold ${a.tone === 'teal' ? 'text-teal' : a.tone === 'brass' ? 'text-brass' : 'text-vermilion'}`}>{a.pair}</td>
+                      <td className={`font-mono font-semibold whitespace-normal min-w-[160px] ${a.tone === 'teal' ? 'text-teal' : a.tone === 'brass' ? 'text-brass' : 'text-vermilion'}`}>{a.pair}</td>
                       <td className="font-mono tabular-nums">{a.angle.toFixed(1)}°</td>
                       <td className="font-mono tabular-nums">{a.orb.toFixed(1)}°</td>
-                      <td className="text-umber whitespace-normal min-w-[240px]">{a.meaning}</td>
+                      <td className="text-umber whitespace-normal min-w-[260px] leading-relaxed">{a.meaning}</td>
                     </tr>
                   ))}
                 </tbody>
@@ -714,41 +755,46 @@ export default function MatchPage() {
           )}
         </div>
 
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-          <div className="overflow-x-auto border border-rule bg-[#FAF6EE]">
-            <div className="px-3.5 py-2 border-b border-rule bg-paper font-serif text-lg font-semibold">
-              {bName || 'Candidate B'}’s Planets inside {inputA.name || 'Candidate A'}’s Houses
+        <div>
+          <p className="text-xs text-umber mb-2.5 max-w-3xl">
+            <strong>How to read the two tables below:</strong> Every “house” is one area of life (H1 = self, H7 = marriage, H10 = career, H12 = privacy, etc.). These tables show which part of each person’s life the other person’s planets activate when they spend time together.
+          </p>
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+            <div className="overflow-x-auto border border-rule bg-[#FAF6EE]">
+              <div className="px-3.5 py-2 border-b border-rule bg-paper font-serif text-lg font-semibold">
+                {bName || 'Candidate B'}’s Planets inside {inputA.name || 'Candidate A'}’s Houses
+              </div>
+              <table className="ledger-table">
+                <thead><tr><th>Planet</th><th>House</th><th>What It Does Here (Simple Terms)</th></tr></thead>
+                <tbody>
+                  {report.bInAHouses.map((ov) => (
+                    <tr key={ov.planet}>
+                      <td className="font-semibold" style={{ color: ov.inkColor }}>{ov.symbol} {ov.planet}</td>
+                      <td className="font-mono font-bold">H{ov.inHouse}</td>
+                      <td className="text-umber whitespace-normal min-w-[220px] leading-relaxed">{ov.meaning}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
             </div>
-            <table className="ledger-table">
-              <thead><tr><th>Planet</th><th>House</th><th>Effect</th></tr></thead>
-              <tbody>
-                {report.bInAHouses.map((ov) => (
-                  <tr key={ov.planet}>
-                    <td className="font-semibold" style={{ color: ov.inkColor }}>{ov.symbol} {ov.planet}</td>
-                    <td className="font-mono font-bold">H{ov.inHouse}</td>
-                    <td className="text-umber whitespace-normal min-w-[190px]">{ov.meaning}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
 
-          <div className="overflow-x-auto border border-rule bg-[#FAF6EE]">
-            <div className="px-3.5 py-2 border-b border-rule bg-paper font-serif text-lg font-semibold">
-              {inputA.name || 'Candidate A'}’s Planets inside {bName || 'Candidate B'}’s Houses
+            <div className="overflow-x-auto border border-rule bg-[#FAF6EE]">
+              <div className="px-3.5 py-2 border-b border-rule bg-paper font-serif text-lg font-semibold">
+                {inputA.name || 'Candidate A'}’s Planets inside {bName || 'Candidate B'}’s Houses
+              </div>
+              <table className="ledger-table">
+                <thead><tr><th>Planet</th><th>House</th><th>What It Does Here (Simple Terms)</th></tr></thead>
+                <tbody>
+                  {report.aInBHouses.map((ov) => (
+                    <tr key={ov.planet}>
+                      <td className="font-semibold" style={{ color: ov.inkColor }}>{ov.symbol} {ov.planet}</td>
+                      <td className="font-mono font-bold">H{ov.inHouse}</td>
+                      <td className="text-umber whitespace-normal min-w-[220px] leading-relaxed">{ov.meaning}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
             </div>
-            <table className="ledger-table">
-              <thead><tr><th>Planet</th><th>House</th><th>Effect</th></tr></thead>
-              <tbody>
-                {report.aInBHouses.map((ov) => (
-                  <tr key={ov.planet}>
-                    <td className="font-semibold" style={{ color: ov.inkColor }}>{ov.symbol} {ov.planet}</td>
-                    <td className="font-mono font-bold">H{ov.inHouse}</td>
-                    <td className="text-umber whitespace-normal min-w-[190px]">{ov.meaning}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
           </div>
         </div>
       </section>
@@ -890,26 +936,34 @@ export default function MatchPage() {
 
       {/* 10. Timing Windows (Next 5 Years) */}
       <section className="mt-10 pt-6 border-t border-ink">
-        <div className="flex flex-wrap items-baseline justify-between gap-2 mb-3">
-          <h2 className="font-serif text-2xl sm:text-3xl font-semibold text-ink">
-            When It Activates (Next 5 Years Timing Windows)
-          </h2>
-          <span className="font-mono text-xs text-stone">Double Transit (7th / UL / DK) + Venus / DK / 5th / 7th Bhuktis</span>
+        <div className="mb-3">
+          <div className="flex flex-wrap items-baseline justify-between gap-2">
+            <h2 className="font-serif text-2xl sm:text-3xl font-semibold text-ink">
+              When It Activates (Next 5 Years Timing Windows)
+            </h2>
+            <span className="font-mono text-xs text-stone">Double Transit + Personal Periods (Bhuktis)</span>
+          </div>
+          <p className="text-xs text-umber mt-1.5 max-w-3xl leading-relaxed bg-paper border border-rule p-3">
+            <strong>How to read these dates:</strong> A <strong>Period (Bhukti)</strong> is a personal chapter when love or marriage themes wake up inside one person’s life. A <strong>Double Transit</strong> happens when Saturn (commitment) and Jupiter (growth/blessings) both point at the same marriage spot at the same time. Watch <strong>HIGH</strong> rows first — especially when <strong>BOTH</strong> people’s charts light up together.
+          </p>
         </div>
         <div className="overflow-x-auto border border-rule bg-[#FAF6EE]">
           <table className="ledger-table">
             <thead>
-              <tr><th>Window / System</th><th>Dates</th><th>Strength</th><th>Basis</th></tr>
+              <tr><th>Window / Who</th><th>Dates</th><th>Strength</th><th>What It Means &amp; Why (Simple Terms)</th></tr>
             </thead>
             <tbody>
               {report.timingWindows.map((w, i) => (
                 <tr key={`${w.period}-${i}`}>
-                  <td className="font-semibold text-ink">{w.period}</td>
-                  <td className="font-mono tabular-nums">{fmt(w.start)} → {fmt(w.end)}</td>
+                  <td className="font-semibold text-ink whitespace-normal min-w-[175px]">{w.period}</td>
+                  <td className="font-mono tabular-nums whitespace-nowrap">{fmt(w.start)} → {fmt(w.end)}</td>
                   <td className="font-mono text-xs uppercase font-bold">
                     <span className={w.strength === 'high' ? 'text-vermilion' : 'text-teal'}>{w.strength}</span>
                   </td>
-                  <td className="text-umber whitespace-normal min-w-[240px]">{w.trigger}</td>
+                  <td className="whitespace-normal min-w-[270px] leading-relaxed">
+                    <span className="text-ink block">{w.simpleMeaning}</span>
+                    <span className="text-[11px] text-stone block mt-0.5">{w.trigger}</span>
+                  </td>
                 </tr>
               ))}
             </tbody>

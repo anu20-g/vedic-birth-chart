@@ -41,6 +41,7 @@ export interface TimingWindow {
   start: Date;
   end: Date;
   trigger: string;
+  simpleMeaning: string;
   strength: 'high' | 'medium';
 }
 
@@ -217,47 +218,68 @@ function computeElementModality(chart: ChartData): ElementModality {
   return { elements, modalities };
 }
 
-const HOUSE_OVERLAY_MEANING: Record<number, string> = {
-  1: 'Direct impact on personality, visibility & first impression.',
-  2: 'Shared values, finances, speech & family comfort.',
-  3: 'Communication rhythm, banter, curiosity & short trips.',
-  4: 'Emotional roots, home comfort & feeling safe together.',
-  5: 'Romance, playful attraction, creativity & joy.',
-  6: 'Daily routines, practical help, habits & minor friction.',
-  7: 'Strong partnership mirror — classic marriage/union house.',
-  8: 'Deep magnetic intensity, vulnerability & transformation.',
-  9: 'Shared worldview, travel, growth & philosophical spark.',
-  10: 'Public image, career ambition & mutual respect.',
-  11: 'Friendship foundation, shared goals & social ease.',
-  12: 'Subtle psychic pull, privacy, healing or hidden expectations.',
+const PLANET_OVERLAY_ROLE: Record<string, { label: string; action: string }> = {
+  Sun: { label: 'confidence & ego', action: 'shines a spotlight on, brings pride into, and pushes growth around' },
+  Moon: { label: 'feelings & emotional needs', action: 'softens, nurtures, and sensitizes' },
+  Mars: { label: 'energy, passion & drive', action: 'energizes, speeds up, and sometimes sparks impatience in' },
+  Mercury: { label: 'thoughts, humor & talking', action: 'keeps conversation lively and curious around' },
+  Jupiter: { label: 'wisdom, trust & goodwill', action: 'protects, encourages, and expands optimism in' },
+  Venus: { label: 'love, warmth & attraction', action: 'adds affection, sweetness, and charm to' },
+  Saturn: { label: 'duty, patience & seriousness', action: 'makes things steady and serious — occasionally heavy or slow — inside' },
 };
 
-function computeHouseOverlays(source: ChartData, target: ChartData): HouseOverlay[] {
+const HOUSE_OVERLAY_AREA: Record<number, { area: string; plainTip: string }> = {
+  1: { area: 'personality & first impression (1st House)', plainTip: 'You feel their presence right away in how you carry yourself.' },
+  2: { area: 'money, speech & family comfort (2nd House)', plainTip: 'Affects budgeting, how you talk at home, and family habits.' },
+  3: { area: 'daily texting, banter & short trips (3rd House)', plainTip: 'Shapes everyday chats, curiosity, and quick plans together.' },
+  4: { area: 'home peace & emotional safety (4th House)', plainTip: 'Changes how safe, rested, and settled you feel at home.' },
+  5: { area: 'romance, fun & falling in love (5th House)', plainTip: 'Brings flirting, creativity, joy, and playful affection.' },
+  6: { area: 'daily chores, routines & small friction (6th House)', plainTip: 'Shows up in habits, teamwork, health care, and tiny irritations.' },
+  7: { area: 'commitment & marriage partnership (7th House)', plainTip: 'Classic couple zone — makes them feel like a real partner.' },
+  8: { area: 'deep trust, intimacy & shared secrets (8th House)', plainTip: 'Brings intense closeness, vulnerability, and emotional depth.' },
+  9: { area: 'travel, beliefs & life direction (9th House)', plainTip: 'Expands worldview, ethics, learning, and long journeys.' },
+  10: { area: 'career, reputation & public image (10th House)', plainTip: 'Shows how they support or influence your work goals and respect.' },
+  11: { area: 'friendships, dreams & income (11th House)', plainTip: 'Helps blend friend circles and chase shared long-term goals.' },
+  12: { area: 'privacy, quiet rest & unspoken feelings (12th House)', plainTip: 'Works quietly behind the scenes — private bonding, sleep, intuition, or hidden expectations.' },
+};
+
+function computeHouseOverlays(source: ChartData, target: ChartData, sourceName: string, targetName: string): HouseOverlay[] {
   const tAsc = target.ascendant.signIdx;
   return source.planets
     .filter((p) => ['Sun','Moon','Mars','Mercury','Jupiter','Venus','Saturn'].includes(p.id))
     .map((p) => {
       const h = ((p.signIdx - tAsc + 12) % 12) + 1;
-      return { planet: p.id, symbol: p.symbol, inkColor: p.inkColor, signName: p.signName, inHouse: h, meaning: HOUSE_OVERLAY_MEANING[h] };
+      const role = PLANET_OVERLAY_ROLE[p.id];
+      const area = HOUSE_OVERLAY_AREA[h];
+      const meaning = `${sourceName}’s ${role.label} ${role.action} ${targetName}’s ${area.area}. ${area.plainTip}`;
+      return { planet: p.id, symbol: p.symbol, inkColor: p.inkColor, signName: p.signName, inHouse: h, meaning };
     });
 }
 
-function computeSynastryAspects(chartA: ChartData, chartB: ChartData): SynastryAspect[] {
+function computeSynastryAspects(chartA: ChartData, chartB: ChartData, nameA: string, nameB: string): SynastryAspect[] {
   const pairs: Array<[string, string, string, 'teal' | 'brass' | 'vermilion']> = [
-    ['Sun', 'Moon', 'Core identity meets emotional instinct — classic partnership bond.', 'teal'],
-    ['Moon', 'Sun', 'Emotional instinct nurtures core identity — natural warmth.', 'teal'],
-    ['Venus', 'Mars', 'Direct romantic & physical polarity.', 'brass'],
-    ['Mars', 'Venus', 'Strong magnetic chemistry & pursuit energy.', 'brass'],
-    ['Moon', 'Moon', 'Emotional wavelength, memory & comfort rhythm.', 'teal'],
-    ['Venus', 'Venus', 'Shared aesthetics, affection style & values.', 'teal'],
-    ['Mercury', 'Mercury', 'Conversational clarity, wit & conflict negotiation.', 'teal'],
-    ['Jupiter', 'Venus', 'Optimism, generosity & mutual growth.', 'teal'],
-    ['Venus', 'Jupiter', 'Ease, warmth & expansion through love.', 'teal'],
-    ['Saturn', 'Moon', 'Karmic duty, endurance & emotional sobriety.', 'vermilion'],
-    ['Saturn', 'Venus', 'Long-term testing of loyalty, patience & commitment.', 'vermilion'],
-    ['Rahu', 'Moon', 'Intense fascination & unconventional emotional pull.', 'vermilion'],
-    ['Rahu', 'Venus', 'Obsessive romantic attraction; keep expectations grounded.', 'vermilion'],
+    ['Sun', 'Moon', `${nameA}’s core identity meets ${nameB}’s emotional side — a classic couple bond where ${nameA} encourages and ${nameB} nurtures.`, 'teal'],
+    ['Moon', 'Sun', `${nameA}’s feelings naturally tune into ${nameB}’s confidence — ${nameA} feels emotionally connected while ${nameB} feels genuinely supported.`, 'teal'],
+    ['Venus', 'Mars', `Direct romantic and physical spark between ${nameA}’s affectionate side and ${nameB}’s passionate drive.`, 'brass'],
+    ['Mars', 'Venus', `Strong mutual attraction where ${nameA}’s energy wakes up ${nameB}’s warm romantic side.`, 'brass'],
+    ['Moon', 'Moon', `Shared emotional wavelength — affects how quickly ${nameA} and ${nameB} feel calm, understood, and safe together.`, 'teal'],
+    ['Venus', 'Venus', `Shows how well ${nameA} and ${nameB} match on love style, taste, affection, and comfort.`, 'teal'],
+    ['Mercury', 'Mercury', `Shows how easily ${nameA} and ${nameB} talk, joke, and solve disagreements without misunderstandings.`, 'teal'],
+    ['Jupiter', 'Venus', `Warm generosity and optimism — ${nameA} helps ${nameB} feel valued, hopeful, and emotionally safe.`, 'teal'],
+    ['Venus', 'Jupiter', `Natural warmth and ease — ${nameA} softens ${nameB} while ${nameB} supports growth in love.`, 'teal'],
+    ['Saturn', 'Moon', `${nameA} brings structure and realism to ${nameB}’s feelings — strong for long-term duty, though gentleness prevents feeling criticized.`, 'vermilion'],
+    ['Saturn', 'Venus', `Tests loyalty, patience, and real commitment between ${nameA} and ${nameB} over time rather than rushing.`, 'vermilion'],
+    ['Rahu', 'Moon', `${nameA}’s curiosity and intensity strongly pulls on ${nameB}’s feelings — attraction feels exciting and hard to ignore, though emotions can swing suddenly unless trust stays clear.`, 'vermilion'],
+    ['Rahu', 'Venus', `Very magnetic, almost obsessive romantic pull from ${nameA} toward ${nameB} — exciting early on, best kept grounded in real actions.`, 'vermilion'],
   ];
+
+  const aspectPlain: Record<SynastryAspect['aspect'], string> = {
+    Conjunction: '0° blend — both energies mix directly together',
+    Opposition: '180° opposite-side mirror — strong push–pull attraction',
+    Trine: '120° easy angle — flows smoothly without effort',
+    Square: '90° spark-plus-friction angle — hard to ignore, creates intense feelings and occasional clashes',
+    Sextile: '60° friendly angle — easy teamwork and curiosity',
+  };
 
   const defs: Array<{ name: SynastryAspect['aspect']; angle: number; orb: number }> = [
     { name: 'Conjunction', angle: 0, orb: 8 },
@@ -280,12 +302,12 @@ function computeSynastryAspects(chartA: ChartData, chartB: ChartData): SynastryA
             : def.name === 'Trine' || def.name === 'Sextile' ? 'teal'
               : baseTone;
         out.push({
-          pair: `A ${idA} ${def.name} B ${idB}`,
+          pair: `${nameA} ${idA} ${def.name} ${nameB} ${idB}`,
           aspect: def.name,
           angle: Math.round(diff * 10) / 10,
           orb: Math.round(orb * 10) / 10,
           tone,
-          meaning: `${baseMeaning} (${def.name} with ${orb.toFixed(1)}° orb.)`,
+          meaning: `${baseMeaning} In simple terms, a ${def.name} means ${aspectPlain[def.name]} (${orb.toFixed(1)}° from exact — tighter = stronger).`,
         });
         break;
       }
@@ -586,32 +608,59 @@ function buildPlaybook(partner: ChartData, selfLabel: string): BehaviorPlaybook 
   };
 }
 
-function findLoveTimingWindows(chartA: ChartData, chartB: ChartData): TimingWindow[] {
+function findLoveTimingWindows(chartA: ChartData, chartB: ChartData, nameA: string, nameB: string): TimingWindow[] {
   const nowMs = Date.now();
   const windows: TimingWindow[] = [];
   const jA = computeJaiminiProfile(chartA);
   const jB = computeJaiminiProfile(chartB);
 
-  const keySignsA = new Set([(chartA.ascendant.signIdx + 6) % 12, jA.upapadaLagna.signIdx, jA.karakas.find((k) => k.code === 'DK')!.planet.signIdx]);
-  const keySignsB = new Set([(chartB.ascendant.signIdx + 6) % 12, jB.upapadaLagna.signIdx, jB.karakas.find((k) => k.code === 'DK')!.planet.signIdx]);
-  const dkA = jA.karakas.find((k) => k.code === 'DK')!.planet.id;
-  const dkB = jB.karakas.find((k) => k.code === 'DK')!.planet.id;
+  const dkObjA = jA.karakas.find((k) => k.code === 'DK')!.planet;
+  const dkObjB = jB.karakas.find((k) => k.code === 'DK')!.planet;
+  const h7SignA = (chartA.ascendant.signIdx + 6) % 12;
+  const h7SignB = (chartB.ascendant.signIdx + 6) % 12;
+  const h7LordA = SIGNS[h7SignA].lord;
+  const h7LordB = SIGNS[h7SignB].lord;
+  const h5LordA = SIGNS[(chartA.ascendant.signIdx + 4) % 12].lord;
+  const h5LordB = SIGNS[(chartB.ascendant.signIdx + 4) % 12].lord;
 
-  const loveLordsA = new Set(['Venus', dkA, SIGNS[(chartA.ascendant.signIdx + 6) % 12].lord, SIGNS[(chartA.ascendant.signIdx + 4) % 12].lord]);
-  const loveLordsB = new Set(['Venus', dkB, SIGNS[(chartB.ascendant.signIdx + 6) % 12].lord, SIGNS[(chartB.ascendant.signIdx + 4) % 12].lord]);
+  const describeSigns = (signIdx: number, h7: number, ul: number, dkS: number) => {
+    const tags: string[] = [];
+    if (signIdx === h7) tags.push('7th Marriage House');
+    if (signIdx === ul) tags.push('Upapada Lagna (Marriage Point)');
+    if (signIdx === dkS) tags.push('Spouse Planet (DK) sign');
+    return tags;
+  };
+
+  const keySignsA = new Set([h7SignA, jA.upapadaLagna.signIdx, dkObjA.signIdx]);
+  const keySignsB = new Set([h7SignB, jB.upapadaLagna.signIdx, dkObjB.signIdx]);
+
+  const loveLordsA = new Set(['Venus', dkObjA.id, h7LordA, h5LordA]);
+  const loveLordsB = new Set(['Venus', dkObjB.id, h7LordB, h5LordB]);
 
   const endHorizon = nowMs + 5 * 365.25 * 86400000;
-  for (const [label, ch, lords, dk] of [['Chart A', chartA, loveLordsA, dkA], ['Chart B', chartB, loveLordsB, dkB]] as const) {
+  for (const [label, ch, lords, dk, h7L, h5L] of [
+    [nameA, chartA, loveLordsA, dkObjA.id, h7LordA, h5LordA],
+    [nameB, chartB, loveLordsB, dkObjB.id, h7LordB, h5LordB],
+  ] as const) {
     for (const md of ch.dasha.periods) {
       for (const ad of md.antardashas) {
         if (ad.end.getTime() < nowMs || ad.start.getTime() > endHorizon) continue;
         if (lords.has(ad.lord)) {
+          const roles: string[] = [];
+          if (ad.lord === dk) roles.push('Spouse Planet (DK)');
+          if (ad.lord === 'Venus') roles.push('love planet (Venus)');
+          if (ad.lord === h7L) roles.push('7th marriage-house ruler');
+          if (ad.lord === h5L) roles.push('5th romance-house ruler');
+          const strong = ad.lord === 'Venus' || ad.lord === dk;
           windows.push({
-            period: `${label} · ${md.lord}–${ad.lord} Bhukti`,
+            period: `${label} · ${md.lord}–${ad.lord} Period`,
             start: ad.start,
             end: ad.end,
-            trigger: `Activates ${ad.lord === dk ? 'Jaimini Darakaraka (DK) & ' : ''}Venus / 5th / 7th house significator.`,
-            strength: ad.lord === 'Venus' || ad.lord === dk ? 'high' : 'medium',
+            trigger: `Turns on ${label}’s ${roles.join(' + ')}.`,
+            simpleMeaning: strong
+              ? `A personal chapter where ${label} naturally thinks more about love, connection, or real commitment.`
+              : `Opens doors for dating, getting closer, or clarifying relationship plans for ${label}.`,
+            strength: strong ? 'high' : 'medium',
           });
         }
       }
@@ -630,16 +679,24 @@ function findLoveTimingWindows(chartA: ChartData, chartB: ChartData): TimingWind
 
     for (let s = 0; s < 12; s++) {
       if (satHits.has(s) && jupHits.has(s) && (keySignsA.has(s) || keySignsB.has(s))) {
-        const who = keySignsA.has(s) && keySignsB.has(s) ? 'BOTH Charts' : keySignsA.has(s) ? 'Chart A' : 'Chart B';
-        const last = windows.find((w) => w.period.includes(`Double Transit (${SIGNS[s].name})`) && Math.abs(w.end.getTime() - t) < 60 * 86400000);
+        const hitA = keySignsA.has(s);
+        const hitB = keySignsB.has(s);
+        const who = hitA && hitB ? `BOTH (${nameA} & ${nameB})` : hitA ? nameA : nameB;
+        const last = windows.find((w) => w.period.includes(`Double Transit in ${SIGNS[s].name}`) && w.period.startsWith(who) && Math.abs(w.end.getTime() - t) < 60 * 86400000);
         if (last) last.end = new Date(t + stepMs);
         else {
+          const whatHit: string[] = [];
+          if (hitA) whatHit.push(`${nameA}’s ${describeSigns(s, h7SignA, jA.upapadaLagna.signIdx, dkObjA.signIdx).join(' & ')}`);
+          if (hitB) whatHit.push(`${nameB}’s ${describeSigns(s, h7SignB, jB.upapadaLagna.signIdx, dkObjB.signIdx).join(' & ')}`);
           windows.push({
-            period: `${who} · Double Transit (${SIGNS[s].name})`,
+            period: `${who} · Double Transit in ${SIGNS[s].name}`,
             start: d,
             end: new Date(t + stepMs),
-            trigger: `Saturn & Jupiter simultaneously illuminate 7th / Upapada Lagna / Darakaraka (${SIGNS[s].name}).`,
-            strength: who === 'BOTH Charts' ? 'high' : 'medium',
+            trigger: `Both Saturn (commitment) and Jupiter (growth) point directly at ${whatHit.join(' AND ')}.`,
+            simpleMeaning: hitA && hitB
+              ? `Strong shared timing — both charts light up in the same window, good for serious talks, introductions, or taking a big step together.`
+              : `A classic trigger window when real-life steps around commitment, marriage talks, or meeting someone serious become more likely.`,
+            strength: hitA && hitB ? 'high' : 'medium',
           });
         }
       }
@@ -724,22 +781,43 @@ export function computeCompatibility(
   const dkA = jA.karakas.find((k) => k.code === 'DK')!.planet;
   const dkB = jB.karakas.find((k) => k.code === 'DK')!.planet;
   const crossLinks: string[] = [];
-  if (jA.upapadaLagna.signIdx === chartB.ascendant.signIdx || jA.upapadaLagna.signIdx === mB.signIdx) {
-    crossLinks.push(`Candidate A’s Upapada Lagna (${jA.upapadaLagna.signName}) locks onto Candidate B’s Lagna or Moon — classical Jaimini marriage indicator.`);
+  const ulAMatches = [
+    ...(jA.upapadaLagna.signIdx === chartB.ascendant.signIdx ? [`${nameB}’s Rising sign (Lagna)`] : []),
+    ...(jA.upapadaLagna.signIdx === mB.signIdx ? [`${nameB}’s Moon sign`] : []),
+  ];
+  if (ulAMatches.length > 0) {
+    crossLinks.push(`${nameA}’s Upapada Lagna (${jA.upapadaLagna.signName}) lands right on ${ulAMatches.join(' and ')} — in simple terms, ${nameB} matches the kind of marriage setting and bond ${nameA}’s chart points toward.`);
   }
-  if (jB.upapadaLagna.signIdx === chartA.ascendant.signIdx || jB.upapadaLagna.signIdx === mA.signIdx) {
-    crossLinks.push(`Candidate B’s Upapada Lagna (${jB.upapadaLagna.signName}) locks onto Candidate A’s Lagna or Moon — classical Jaimini marriage indicator.`);
+  const ulBMatches = [
+    ...(jB.upapadaLagna.signIdx === chartA.ascendant.signIdx ? [`${nameA}’s Rising sign (Lagna)`] : []),
+    ...(jB.upapadaLagna.signIdx === mA.signIdx ? [`${nameA}’s Moon sign`] : []),
+  ];
+  if (ulBMatches.length > 0) {
+    crossLinks.push(`${nameB}’s Upapada Lagna (${jB.upapadaLagna.signName}) lands right on ${ulBMatches.join(' and ')} — in simple terms, ${nameA} matches the kind of marriage setting and bond ${nameB}’s chart points toward.`);
   }
-  if (dkA.signIdx === mB.signIdx || dkA.signIdx === chartB.ascendant.signIdx || dkA.signIdx === vB.signIdx) {
-    crossLinks.push(`Candidate A’s Darakaraka (${dkA.id} in ${dkA.signName}) aligns with B’s Moon/Lagna/Venus.`);
+  const dkAMatches = [
+    ...(dkA.signIdx === mB.signIdx ? [`${nameB}’s Moon (${mB.signName})`] : []),
+    ...(dkA.signIdx === chartB.ascendant.signIdx ? [`${nameB}’s Rising sign (${chartB.ascendant.signName})`] : []),
+    ...(dkA.signIdx === vB.signIdx ? [`${nameB}’s Venus (${vB.signName})`] : []),
+  ];
+  if (dkAMatches.length > 0) {
+    crossLinks.push(`${nameA}’s Spouse Planet / Darakaraka (${dkA.id} in ${dkA.signName}) lines up directly with ${dkAMatches.join(' and ')}. Simply put: ${nameB} naturally feels like what ${nameA} pictures in a real partner.`);
   }
-  if (dkB.signIdx === mA.signIdx || dkB.signIdx === chartA.ascendant.signIdx || dkB.signIdx === vA.signIdx) {
-    crossLinks.push(`Candidate B’s Darakaraka (${dkB.id} in ${dkB.signName}) aligns with A’s Moon/Lagna/Venus.`);
+  const dkBMatches = [
+    ...(dkB.signIdx === mA.signIdx ? [`${nameA}’s Moon (${mA.signName})`] : []),
+    ...(dkB.signIdx === chartA.ascendant.signIdx ? [`${nameA}’s Rising sign (${chartA.ascendant.signName})`] : []),
+    ...(dkB.signIdx === vA.signIdx ? [`${nameA}’s Venus (${vA.signName})`] : []),
+  ];
+  if (dkBMatches.length > 0) {
+    crossLinks.push(`${nameB}’s Spouse Planet / Darakaraka (${dkB.id} in ${dkB.signName}) lines up directly with ${dkBMatches.join(' and ')}. Simply put: ${nameA} naturally feels like what ${nameB} pictures in a real partner.`);
   }
-  if (akA.signIdx === dkB.signIdx || akB.signIdx === dkA.signIdx) {
-    crossLinks.push(`AK–DK soul link detected between charts (rare classical karmic tie).`);
+  if (akA.signIdx === dkB.signIdx) {
+    crossLinks.push(`Deep soul-to-spouse match: ${nameA}’s main life-lesson planet (${akA.id} in ${akA.signName}) sits in the same sign as ${nameB}’s Spouse Planet (${dkB.id}) — a rare classical sign that both teach each other major life growth.`);
   }
-  if (crossLinks.length === 0) crossLinks.push('No direct same-sign AL/UL/DK overlap; check trine/7th house aspects and D9 Navamsha alignment below.');
+  if (akB.signIdx === dkA.signIdx) {
+    crossLinks.push(`Deep soul-to-spouse match: ${nameB}’s main life-lesson planet (${akB.id} in ${akB.signName}) sits in the same sign as ${nameA}’s Spouse Planet (${dkA.id}) — a rare classical sign that both teach each other major life growth.`);
+  }
+  if (crossLinks.length === 0) crossLinks.push(`No direct same-sign Jaimini overlaps between ${nameA} and ${nameB}; check the D9 Navamsha marriage chart and 5th/7th house comparisons instead.`);
 
   // D9 Navamsha Comparison & Vargottama Check
   const d9Def = VARGA_LIST.find((v) => v.key === 'D9')!;
@@ -756,7 +834,7 @@ export function computeCompatibility(
   else d9Notes.push(`D9 Venus: ${d9VeA.vSignName} (A) vs ${d9VeB.vSignName} (B).`);
 
   // Synastry aspects & sparks
-  const synastryAspects = computeSynastryAspects(chartA, chartB);
+  const synastryAspects = computeSynastryAspects(chartA, chartB, nameA, nameB);
   const synastryPoints: string[] = [];
   const vmAB = angularDiff(vA.siderealLon, maB.siderealLon);
   const vmBA = angularDiff(vB.siderealLon, maA.siderealLon);
@@ -822,8 +900,8 @@ export function computeCompatibility(
     doshaAudits,
     synastryPoints,
     synastryAspects,
-    bInAHouses: computeHouseOverlays(chartB, chartA),
-    aInBHouses: computeHouseOverlays(chartA, chartB),
+    bInAHouses: computeHouseOverlays(chartB, chartA, nameB, nameA),
+    aInBHouses: computeHouseOverlays(chartA, chartB, nameA, nameB),
     elementA: computeElementModality(chartA),
     elementB: computeElementModality(chartB),
     jaiminiMatch: {
@@ -844,7 +922,7 @@ export function computeCompatibility(
     loveInterestB: deriveLoveInterest(chartB, nameB),
     malePlaybook: buildPlaybook(femaleChart, 'Male partner'),
     femalePlaybook: buildPlaybook(maleChart, 'Female partner'),
-    timingWindows: findLoveTimingWindows(chartA, chartB),
+    timingWindows: findLoveTimingWindows(chartA, chartB, nameA, nameB),
     notInterestedPlan: {
       likelyReasons,
       practicalSteps,
