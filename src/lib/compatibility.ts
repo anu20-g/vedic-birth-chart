@@ -22,6 +22,20 @@ export interface LoveLanguageProfile {
   bestDateStyle: string;
 }
 
+export interface LoveInterestProfile {
+  who: string;
+  archetype: string;
+  partnerTraits: string[];
+  immediateTriggers: string[];
+  dealbreakers: string[];
+  howTheyFall: string;
+  howTheyShowLove: string;
+  likelyMeetingContext: string;
+  chartBasis: string;
+  d9Layer: string;
+  exampleScenario: string;
+}
+
 export interface TimingWindow {
   period: string;
   start: Date;
@@ -106,6 +120,8 @@ export interface MatchReport {
   d9Summary: D9Summary;
   loveLangA: LoveLanguageProfile;
   loveLangB: LoveLanguageProfile;
+  loveInterestA: LoveInterestProfile;
+  loveInterestB: LoveInterestProfile;
   malePlaybook: BehaviorPlaybook;
   femalePlaybook: BehaviorPlaybook;
   timingWindows: TimingWindow[];
@@ -321,6 +337,223 @@ function deriveLoveLanguage(chart: ChartData): LoveLanguageProfile {
   };
 }
 
+const SIGN_LOVE_ARCHETYPE: Record<number, {
+  archetype: string;
+  traits: string[];
+  triggers: string[];
+  dealbreakers: string[];
+  meeting: string;
+  settingCue: string;
+}> = {
+  0: {
+    archetype: 'The Bold Initiator & Straight-Talker',
+    traits: ['Confident, decisive, and self-directed', 'Energizing and adventurous rather than overly cautious', 'Direct about feelings without mind games'],
+    triggers: ['Fearless humor and assertive eye contact', 'Someone who takes initiative on plans', 'Healthy vitality and competitive spirit'],
+    dealbreakers: ['Passive-aggressive sulking or indecisiveness', 'Slow emotional evasiveness', 'Trying to dim their independence'],
+    meeting: 'Sports/fitness environments, travel, spontaneous events, or bold first-move introductions.',
+    settingCue: 'spontaneously challenges them to a friendly bet or confidently suggests turning a quick coffee into an evening adventure',
+  },
+  1: {
+    archetype: 'The Grounded, Loyal Sensualist',
+    traits: ['Calm, patient, and financially/emotionally steady', 'Values aesthetics, good food, and quiet luxury', 'Consistent across moods rather than chaotic'],
+    triggers: ['Soothing voice, warm composure, and reliability', 'Following through on small promises', 'Thoughtful tactile gestures and good taste'],
+    dealbreakers: ['Unpredictable mood swings or flaky punctuality', 'Reckless spending or rushed intimacy', 'Loud theatrical drama'],
+    meeting: 'Dining spots, family circles, design/art spaces, banking/practical work, or long-time friend networks.',
+    settingCue: 'remembers their exact favorite snack or tea order without being asked and shows up ten minutes early during a stressful week',
+  },
+  2: {
+    archetype: 'The Witty Conversationalist & Mental Mirror',
+    traits: ['Quick-minded, curious, and articulate', 'Playful, socially adaptable, and well-read', 'Treats partnership as an evolving dialogue'],
+    triggers: ['Clever banter and sharp wordplay', 'Exchanging books, links, or late-night theories', 'Lightness that doesn’t feel clingy'],
+    dealbreakers: ['Rigid stubbornness or refusing to hear nuance', 'Monotonous routines with zero curiosity', 'Heavy silent treatment'],
+    meeting: 'Classes, writing/media/tech teams, workshops, cafes, short trips, or mutual chat groups.',
+    settingCue: 'turns a boring commute or group chat into an effortless two-hour debate jumping from music to philosophy with sharp humor',
+  },
+  3: {
+    archetype: 'The Protective, Emotionally Safe Caretaker',
+    traits: ['Gentle, family-rooted, and deeply attentive', 'Reads unspoken feelings intuitively', 'Protective without being harsh or dismissive'],
+    triggers: ['Soft warmth and remembering emotional milestones', 'Kindness toward family, pets, or strangers', 'Creating a cozy, unhurried atmosphere'],
+    dealbreakers: ['Sarcasm that mocks vulnerability', 'Forgetting important personal feelings', 'Cold emotional detachment after conflict'],
+    meeting: 'Family gatherings, home-cooked dinners, hospitality/healthcare/education circles, or close neighborhood ties.',
+    settingCue: 'quietly checks whether they ate and got home safely during a rainy evening, then listens patiently without interrupting',
+  },
+  4: {
+    archetype: 'The Radiant, Proud & Devoted Heart',
+    traits: ['Warm-hearted, dignified, and proud of their partner', 'Generous with admiration and loyalty', 'Has personal presence, standards, and integrity'],
+    triggers: ['Sincere public respect and visible affection', 'Creative confidence and warm generosity', 'Making them feel genuinely chosen and admired'],
+    dealbreakers: ['Disrespect in front of others or stingy praise', 'Petty jealousy masked as indifference', 'Shifting loyalty or secret comparisons'],
+    meeting: 'Leadership roles, creative/stage/cultural events, weddings, celebrations, or prestigious academic settings.',
+    settingCue: 'praises their character genuinely in front of friends and backs their ambitious goal instead of downplaying it',
+  },
+  5: {
+    archetype: 'The Competent, Thoughtful Problem-Solver',
+    traits: ['Intelligent, neat, modest, and observant', 'Shows love through practical care and clarity', 'Dependable under daily life pressure'],
+    triggers: ['Clean habits, punctuality, and articulate modesty', 'Noticing fine details others miss', 'Fixing a practical problem calmly instead of boasting'],
+    dealbreakers: ['Sloppy dishonesty or broken commitments', 'Over-the-top ego without substance', 'Careless chaos in finances or routines'],
+    meeting: 'Workplace, research/analytics/medical environments, libraries, service projects, or structured hobby clubs.',
+    settingCue: 'organizes the logistics of a hectic exam or travel day quietly and notices a small detail they mentioned weeks earlier',
+  },
+  6: {
+    archetype: 'The Graceful Diplomat & Equal Partner',
+    traits: ['Fair-minded, refined, and socially poised', 'Seeks genuine balance and shared aesthetics', 'Prefers calm negotiation over shouting'],
+    triggers: ['Polite charm, good grooming, and effortless grace', 'Listening to both sides fairly during conflict', 'Shared appreciation for music, art, or calm beauty'],
+    dealbreakers: ['Crass hostility or one-sided selfishness', 'Ignoring partnership etiquette or public rudeness', 'Constant unresolved ugliness in arguments'],
+    meeting: 'Art/design circles, law/consulting/diplomacy, weddings, balanced social mixers, or mutual-friend setups.',
+    settingCue: 'de-escalates a tense moment calmly, remembers to ask what they prefer, and treats decisions as an equal two-person team',
+  },
+  7: {
+    archetype: 'The Magnetic, Private & Ride-or-Die Soul',
+    traits: ['Intense, deeply loyal, and unafraid of shadow truths', 'Keeps private matters sacred and guards trust', 'Emotionally resilient and perceptive'],
+    triggers: ['Unflinching honesty and deep eye contact', 'Zero superficial small talk — real vulnerability', 'Fierce loyalty that stays through tough seasons'],
+    dealbreakers: ['Half-truths, gossiping about private life, or betrayal', 'Fake charm or shallow flattery', 'Testing loyalty with jealousy games'],
+    meeting: 'Research, finance/psychology/tech depth spaces, private circles, or transformative turning points in life.',
+    settingCue: 'keeps a vulnerable secret completely confidential and responds to a difficult past story with steady respect instead of judgment',
+  },
+  8: {
+    archetype: 'The Wise Explorer & Moral Optimist',
+    traits: ['Honest, philosophical, and big-picture minded', 'Encourages growth, travel, and independent learning', 'Warm humor grounded in personal principles'],
+    triggers: ['Open-hearted honesty and curiosity about the world', 'Deep conversations about purpose, dharma, or travel', 'A partner who laughs easily and refuses cynicism'],
+    dealbreakers: ['Narrow-minded control or petty micromanagement', 'Hypocrisy or breaking ethical principles', 'Refusing to grow past old complaints'],
+    meeting: 'Universities, travel, mentorship/spiritual spaces, conferences, or cross-cultural networks.',
+    settingCue: 'spontaneously shares a candid insight about life purpose over a long walk and genuinely celebrates their freedom to grow',
+  },
+  9: {
+    archetype: 'The Disciplined, Mature & Enduring Builder',
+    traits: ['Serious about goals, patient, and responsible', 'Earns trust through years of consistency, not hype', 'Respects duty, craft, and traditional integrity'],
+    triggers: ['Quiet competence and emotional composure', 'Long-term thinking and respect for elders/commitments', 'Standing firm during difficult work or family seasons'],
+    dealbreakers: ['Immaturity, laziness, or mocking hard work', 'Short-term thrill-seeking with zero accountability', 'Breaking commitments under pressure'],
+    meeting: 'Career/industry settings, structured projects, long-term family introductions, or mentorship hierarchies.',
+    settingCue: 'follows through steadily on a difficult promise for months without asking for applause, proving partnership means real reliability',
+  },
+  10: {
+    archetype: 'The Unconventional Friend & Independent Thinker',
+    traits: ['Original, intellectually free, and future-oriented', 'Builds romance on genuine friendship first', 'Accepts quirks without forcing conformity'],
+    triggers: ['Authentic weirdness paired with sharp intellect', 'Unconditional respect for personal space and friends', 'Shared ideals around community, science, or progress'],
+    dealbreakers: ['Possessive hovering or rigid outdated expectations', 'Demanding constant reassurance every hour', 'Anti-intellectual dismissal of new ideas'],
+    meeting: 'Tech/science communities, large friend groups, online forums, activism/innovation spaces, or clubs.',
+    settingCue: 'laughs at an eccentric idea no one else got, backs their independence without sulking, and treats them like a true best friend first',
+  },
+  11: {
+    archetype: 'The Intuitive, Gentle & Soulful Dreamer',
+    traits: ['Compassionate, imaginative, and spiritually tuned', 'Forgiving, soft-spoken, and deeply devoted', 'Sees beauty, music, and emotional poetry in ordinary life'],
+    triggers: ['Tender sincerity, music, silence, and emotional depth', 'Patience with sensitive moods without rushing logic', 'Quiet selfless kindness nobody else sees'],
+    dealbreakers: ['Cruel bluntness, mocking sensitivity, or cold materialism', 'Harsh criticism of creative or spiritual leanings', 'Leaving emotional wounds brushed aside'],
+    meeting: 'Creative/musical spaces, retreats, healing/volunteering circles, quiet cafés, near water, or serendipitous timing.',
+    settingCue: 'sits peacefully beside them listening to music after a draining day, offering calm presence rather than rushed advice',
+  },
+};
+
+const HOUSE_MEETING_HINT: Record<number, string> = {
+  1: 'self-initiated introductions or mutual personal chemistry',
+  2: 'family gatherings, financial/work circles, or shared dining',
+  3: 'classes, writing/messaging communities, siblings, or short trips',
+  4: 'home-town roots, college, maternal family, or property/domestic circles',
+  5: 'hobbies, romance/dating spaces, creative events, or campus life',
+  6: 'workplace, daily routines, health/fitness, or problem-solving teams',
+  7: 'direct partnership introductions, public venues, or business networks',
+  8: 'private circles, research/finance/psychology fields, or sudden life shifts',
+  9: 'higher education, long-distance travel, mentors, or spiritual spaces',
+  10: 'career, leadership duties, industry conferences, or public status',
+  11: 'friend groups, alumni/online networks, clubs, or large social events',
+  12: 'foreign locations, distant cities, retreats, hospitals, or quiet private settings',
+};
+
+function deriveLoveInterest(chart: ChartData, label: string): LoveInterestProfile {
+  const j = computeJaiminiProfile(chart);
+  const dk = j.karakas.find((k) => k.code === 'DK')!.planet;
+  const h7SignIdx = (chart.ascendant.signIdx + 6) % 12;
+  const h7Sign = SIGNS[h7SignIdx];
+  const h7Lord = chart.planets.find((p) => p.id === h7Sign.lord)!;
+  const h7Occupants = chart.planets.filter((p) => p.group === 'Navagraha' && p.house === 7);
+  const h5SignIdx = (chart.ascendant.signIdx + 4) % 12;
+  const h5Sign = SIGNS[h5SignIdx];
+  const h5Lord = chart.planets.find((p) => p.id === h5Sign.lord)!;
+  const venus = chart.planets.find((p) => p.id === 'Venus')!;
+  const mars = chart.planets.find((p) => p.id === 'Mars')!;
+  const moon = chart.planets.find((p) => p.id === 'Moon')!;
+  const d9Def = VARGA_LIST.find((v) => v.key === 'D9')!;
+  const d9 = buildVargaChart(chart, d9Def);
+  const d9Ve = d9.planets.find((p) => p.id === 'Venus')!;
+  const d9H7Sign = SIGNS[(d9.ascSign + 6) % 12];
+
+  const arch = SIGN_LOVE_ARCHETYPE[h7SignIdx];
+  const veArch = SIGN_LOVE_ARCHETYPE[venus.signIdx];
+  const dkArch = SIGN_LOVE_ARCHETYPE[dk.signIdx];
+  const veElem = SIGNS[venus.signIdx].element;
+  const moElem = SIGNS[moon.signIdx].element;
+  const maElem = SIGNS[mars.signIdx].element;
+  const h5Elem = SIGNS[h5SignIdx].element;
+
+  const extraOccTrait = h7Occupants.length > 0
+    ? `${h7Occupants.map((o) => `${o.id} in H7 adds ${o.id === 'Saturn' ? 'maturity/age-gap/serious pacing' : o.id === 'Jupiter' ? 'wisdom, ethics & teacher-like warmth' : o.id === 'Rahu' ? 'unconventional or cross-cultural fascination' : o.id === 'Ketu' ? 'spiritual selectivity & need for quiet space' : o.id === 'Mars' ? 'passionate energy & fiery debates' : o.id === 'Venus' ? 'grace, beauty & affectionate charm' : o.id === 'Mercury' ? 'youthful wit & intellectual play' : o.id === 'Sun' ? 'strong pride, authority & visibility' : 'deep emotional responsiveness'}`).join('; ')}`
+    : null;
+
+  const howTheyFall =
+    h5Elem === 'Fire' || maElem === 'Fire'
+      ? `Sparks ignite quickly when energy feels electric (5th ${h5Sign.name}, Mars ${mars.signName}${mars.isRetrograde ? ' R' : ''}). Yet ${venus.signName} Venus decides whether infatuation turns into trust.`
+      : h5Elem === 'Water' || moElem === 'Water'
+        ? `Falls privately and deeply — often noticing small emotional signals long before confessing (${moon.signName} Moon, 5th ${h5Sign.name}). Once attached, loyalty runs deep.`
+        : h5Elem === 'Air' || veElem === 'Air'
+          ? `Falls through mind-first chemistry: lively debate, humor, and feeling intellectually understood (5th ${h5Sign.name}, Venus ${venus.signName}) precede physical/emotional surrender.`
+          : `Falls steadily and observably — testing reliability, consistency, and shared values over time (5th ${h5Sign.name}, Venus ${venus.signName}) before letting the guard fully drop.`;
+
+  const howTheyShowLove =
+    veElem === 'Water' ? `Through undivided emotional presence, protective loyalty, subtle intuition, and quiet reassurance (Venus in ${venus.signName}, ${venus.dignity}).`
+      : veElem === 'Earth' ? `Through reliable follow-through, practical help, thoughtful tangible gifts, and calm steadiness (Venus in ${venus.signName}, ${venus.dignity}).`
+        : veElem === 'Fire' ? `Through visible warmth, enthusiastic effort, playful boldness, and proud open affection (Venus in ${venus.signName}, ${venus.dignity}).`
+          : `Through attentive conversation, curiosity, creative ideas, witty flirting, and respecting autonomy (Venus in ${venus.signName}, ${venus.dignity}).`;
+
+  const dealbreakers = [
+    ...arch.dealbreakers.slice(0, 2),
+    moElem === 'Water'
+      ? `Emotional dismissal or harsh mockery of sensitive moods (${moon.signName} Moon).`
+      : moElem === 'Earth'
+        ? `Repeatedly broken promises or erratic instability (${moon.signName} Moon).`
+        : moElem === 'Air'
+          ? `Controlling jealousy or shutting down open conversation (${moon.signName} Moon).`
+          : `Passive indifference or disrespecting self-respect (${moon.signName} Moon).`,
+  ];
+
+  const immediateTriggers = [
+    arch.triggers[0],
+    veArch.triggers[1],
+    dk.id !== h7Sign.lord ? `Subtle ${dk.id}-like quality (${dk.signName} Darakaraka): ${dkArch.triggers[0].toLowerCase()}.` : dkArch.triggers[2],
+  ];
+
+  const partnerTraits = [
+    ...arch.traits,
+    `Romance flavor from Venus in ${venus.signName}: drawn toward ${veArch.traits[0].toLowerCase()}.`,
+    ...(extraOccTrait ? [extraOccTrait] : []),
+  ];
+
+  const likelyMeetingContext =
+    `Primary 7th-house channel: ${arch.meeting} ` +
+    `7th lord ${h7Lord.id} sits in H${h7Lord.house} (${h7Lord.signName}), adding ${HOUSE_MEETING_HINT[h7Lord.house]}. ` +
+    `Upapada Lagna (UL) in ${j.upapadaLagna.signName} (H${j.upapadaLagna.houseFromLagna}) reinforces ${HOUSE_MEETING_HINT[j.upapadaLagna.houseFromLagna]}.`;
+
+  const d9Layer =
+    `In Navamsha (D9 — long-term marriage reality), Lagna shifts to ${d9.ascSignName}, 7th becomes ${d9H7Sign.name}, and Venus lands in ${d9Ve.vSignName}. ` +
+    `After initial attraction fades, ${label} increasingly values ${SIGN_LOVE_ARCHETYPE[(d9.ascSign + 6) % 12].traits[0].toLowerCase()} and ${SIGN_LOVE_ARCHETYPE[d9Ve.vSignIdx].triggers[0].toLowerCase()}.`;
+
+  const exampleScenario =
+    `Because ${label} has ${h7Sign.name} on the 7th cusp, Venus in ${venus.signName} (H${venus.house}), and Moon in ${moon.signName} (${moon.nakshatra}), they feel an instant click when someone ${arch.settingCue}. ` +
+    `What turns that spark into lasting devotion is when their partner also reflects 5th-lord ${h5Lord.id} (${h5Lord.signName}) ease and avoids triggering ${dealbreakers[2].toLowerCase()}`;
+
+  return {
+    who: label,
+    archetype: arch.archetype,
+    partnerTraits,
+    immediateTriggers,
+    dealbreakers,
+    howTheyFall,
+    howTheyShowLove,
+    likelyMeetingContext,
+    chartBasis: `D1 7th: ${h7Sign.name} (Lord ${h7Lord.id} in H${h7Lord.house}) · 5th: ${h5Sign.name} (Lord ${h5Lord.id} in H${h5Lord.house}) · Venus: ${venus.signName} ${venus.dms} (H${venus.house}${venus.isRetrograde ? ' R' : ''}) · Mars: ${mars.signName}${mars.isRetrograde ? ' R' : ''} · Moon: ${moon.signName} · DK: ${dk.id} (${dk.signName}) · UL: ${j.upapadaLagna.signName} (H${j.upapadaLagna.houseFromLagna})`,
+    d9Layer,
+    exampleScenario,
+  };
+}
+
 function buildPlaybook(partner: ChartData, selfLabel: string): BehaviorPlaybook {
   const moon = partner.planets.find((p) => p.id === 'Moon')!;
   const venus = partner.planets.find((p) => p.id === 'Venus')!;
@@ -420,7 +653,9 @@ export function computeCompatibility(
   chartA: ChartData,
   chartB: ChartData,
   genderA: 'male' | 'female' | 'other',
-  genderB: 'male' | 'female' | 'other'
+  genderB: 'male' | 'female' | 'other',
+  nameA = 'Candidate A',
+  nameB = 'Candidate B'
 ): MatchReport {
   const mA = chartA.planets.find((p) => p.id === 'Moon')!;
   const mB = chartB.planets.find((p) => p.id === 'Moon')!;
@@ -605,6 +840,8 @@ export function computeCompatibility(
     d9Summary: { d9A, d9B, vargottamaA, vargottamaB, d9Notes },
     loveLangA: deriveLoveLanguage(chartA),
     loveLangB: deriveLoveLanguage(chartB),
+    loveInterestA: deriveLoveInterest(chartA, nameA),
+    loveInterestB: deriveLoveInterest(chartB, nameB),
     malePlaybook: buildPlaybook(femaleChart, 'Male partner'),
     femalePlaybook: buildPlaybook(maleChart, 'Female partner'),
     timingWindows: findLoveTimingWindows(chartA, chartB),

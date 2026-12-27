@@ -47,6 +47,35 @@ function Chapter({
   );
 }
 
+function CauseEffectScenario({
+  cause,
+  effect,
+  scenario,
+  effectLabel,
+}: {
+  cause: string;
+  effect: string;
+  scenario: string;
+  effectLabel: string;
+}) {
+  return (
+    <div className="mt-2.5 space-y-1.5 text-xs leading-relaxed">
+      <div className="border-l-2 border-vermilion pl-2.5 py-0.5">
+        <span className="font-mono text-[10px] uppercase tracking-[0.1em] font-bold text-vermilion mr-1.5">Cause</span>
+        <span className="text-ink">{cause}</span>
+      </div>
+      <div className="border-l-2 border-teal pl-2.5 py-0.5">
+        <span className="font-mono text-[10px] uppercase tracking-[0.1em] font-bold text-teal mr-1.5">Effect ({effectLabel})</span>
+        <span className="text-ink">{effect}</span>
+      </div>
+      <div className="border-l-2 border-brass bg-[#F2EBDC] pl-2.5 pr-2 py-1.5">
+        <span className="font-mono text-[10px] uppercase tracking-[0.1em] font-bold text-brass mr-1.5">Example Scenario</span>
+        <span className="text-umber italic">{scenario}</span>
+      </div>
+    </div>
+  );
+}
+
 export function EncyclopedicDossier({
   chartA,
   chartB,
@@ -60,7 +89,7 @@ export function EncyclopedicDossier({
   nameB: string;
   report: MatchReport;
 }) {
-  const dossier = useMemo(() => generateEncyclopedicDossier(chartA, chartB, report), [chartA, chartB, report]);
+  const dossier = useMemo(() => generateEncyclopedicDossier(chartA, chartB, report, nameA, nameB), [chartA, chartB, report, nameA, nameB]);
   const chapterNums = ['I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X', 'XI', 'XII'];
   const [openMap, setOpenMap] = useState<Record<string, boolean>>({
     I: true, II: false, III: false, IV: false, V: false, VI: false,
@@ -89,7 +118,7 @@ export function EncyclopedicDossier({
             Complete Encyclopedic Marriage &amp; Synastry Volume
           </h2>
           <p className="text-xs text-umber mt-1 max-w-3xl">
-            Every planetary longitude, all 22 divisional chart comparisons (44 charts), full 9×9 (81-pair) synastry matrix, 24 house-overlay essays, 12-house Sripati comparison, full Jaimini/Mandooka timelines, BPHS yogas, 10-year quarter-by-quarter forecast (40 intervals), communication scripts, and complete Daan remedies for both charts.
+            Every planetary longitude, all 22 divisional chart comparisons (44 charts), 8 Kootas, full 9×9 (81-pair) synastry matrix, 24 house-overlay essays, 12-house Sripati comparison, full Jaimini/Mandooka timelines, BPHS yogas, 10-year quarter-by-quarter forecast (40 intervals), communication scripts, and complete Daan remedies — with explicit <strong>Cause → Effect ({nameA} ↔ {nameB}) → Example Scenario</strong> reasoning throughout Chapters II–VI.
           </p>
         </div>
 
@@ -171,12 +200,12 @@ export function EncyclopedicDossier({
                   </span>
                 </div>
                 <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-[11px] font-mono mt-2">
-                  <div><span className="text-stone">A Lagna:</span> {v.aLagna}</div>
-                  <div><span className="text-stone">B Lagna:</span> {v.bLagna}</div>
+                  <div><span className="text-stone">{nameA} Lagna:</span> {v.aLagna}</div>
+                  <div><span className="text-stone">{nameB} Lagna:</span> {v.bLagna}</div>
                   <div><span className="text-stone">Venus:</span> {v.aVenus} / {v.bVenus}</div>
                   <div><span className="text-stone">Jupiter:</span> {v.aJupiter} / {v.bJupiter}</div>
                 </div>
-                <p className="text-xs text-umber mt-2 leading-relaxed">{v.explanation}</p>
+                <CauseEffectScenario cause={v.cause} effect={v.effect} scenario={v.scenario} effectLabel={`${nameA} ↔ ${nameB}`} />
               </div>
             ))}
           </div>
@@ -189,7 +218,8 @@ export function EncyclopedicDossier({
               <div key={e.title} className="border-l-2 border-vermilion border-t border-r border-b border-rule bg-paper/40 p-3.5 break-inside-avoid">
                 <h4 className="font-serif text-lg font-semibold text-ink">{e.title}</h4>
                 <p className="font-mono text-[11px] text-teal mt-0.5">{e.basis}</p>
-                <p className="text-xs text-umber mt-1.5 leading-relaxed">{e.body}</p>
+                <p className="text-[11px] text-stone mt-1">{e.body}</p>
+                <CauseEffectScenario cause={e.cause} effect={e.effect} scenario={e.scenario} effectLabel={`${nameA} ↔ ${nameB}`} />
               </div>
             ))}
           </div>
@@ -206,7 +236,7 @@ export function EncyclopedicDossier({
                     {row.separation.toFixed(2)}° · {row.aspectName} ({row.orb.toFixed(2)}°) · {row.nature}
                   </span>
                 </div>
-                <p className="text-umber mt-1 leading-relaxed">{row.commentary}</p>
+                <CauseEffectScenario cause={row.cause} effect={row.effect} scenario={row.scenario} effectLabel={`${nameA} ↔ ${nameB}`} />
               </div>
             ))}
           </div>
@@ -220,7 +250,8 @@ export function EncyclopedicDossier({
               <div key={e.title} className="border border-rule bg-paper/40 p-3 break-inside-avoid text-xs">
                 <div className="font-serif text-base font-semibold text-ink">{e.title}</div>
                 <div className="font-mono text-[10px] text-stone mt-0.5">{e.basis}</div>
-                <p className="text-umber mt-1 leading-relaxed">{e.body}</p>
+                <p className="text-[11px] text-stone mt-1">{e.body}</p>
+                <CauseEffectScenario cause={e.cause} effect={e.effect} scenario={e.scenario} effectLabel={`${nameA} ↔ ${nameB}`} />
               </div>
             ))}
           </div>
@@ -230,7 +261,8 @@ export function EncyclopedicDossier({
               <div key={e.title} className="border border-rule bg-paper/40 p-3 break-inside-avoid text-xs">
                 <div className="font-serif text-base font-semibold text-ink">{e.title}</div>
                 <div className="font-mono text-[10px] text-stone mt-0.5">{e.basis}</div>
-                <p className="text-umber mt-1 leading-relaxed">{e.body}</p>
+                <p className="text-[11px] text-stone mt-1">{e.body}</p>
+                <CauseEffectScenario cause={e.cause} effect={e.effect} scenario={e.scenario} effectLabel={`${nameA} ↔ ${nameB}`} />
               </div>
             ))}
           </div>
@@ -246,10 +278,10 @@ export function EncyclopedicDossier({
                   <span className="font-mono text-[10px] text-stone">A Width {hc.aWidth} ({hc.aNextPct}) · B Width {hc.bWidth} ({hc.bNextPct})</span>
                 </div>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 font-mono text-[11px] mt-2">
-                  <div><strong className="text-vermilion">A:</strong> {hc.aSign} · Lord {hc.aLord} ({hc.aLordPos}) · Occupants: {hc.aOccupants}</div>
-                  <div><strong className="text-teal">B:</strong> {hc.bSign} · Lord {hc.bLord} ({hc.bLordPos}) · Occupants: {hc.bOccupants}</div>
+                  <div><strong className="text-vermilion">{nameA}:</strong> {hc.aSign} · Lord {hc.aLord} ({hc.aLordPos}) · Occupants: {hc.aOccupants}</div>
+                  <div><strong className="text-teal">{nameB}:</strong> {hc.bSign} · Lord {hc.bLord} ({hc.bLordPos}) · Occupants: {hc.bOccupants}</div>
                 </div>
-                <p className="text-umber mt-2 leading-relaxed">{hc.synthesis}</p>
+                <CauseEffectScenario cause={hc.cause} effect={hc.effect} scenario={hc.scenario} effectLabel={`${nameA} ↔ ${nameB}`} />
               </div>
             ))}
           </div>

@@ -309,8 +309,15 @@ export default function MatchPage() {
 
   const report = useMemo(() => {
     if (!unlocked || !chartA || !chartB) return null;
-    return computeCompatibility(chartA, chartB, inputA.gender, bGender);
-  }, [unlocked, chartA, chartB, inputA.gender, bGender]);
+    return computeCompatibility(
+      chartA,
+      chartB,
+      inputA.gender,
+      bGender,
+      inputA.name || 'Candidate A',
+      bName || 'Candidate B'
+    );
+  }, [unlocked, chartA, chartB, inputA.gender, bGender, inputA.name, bName]);
 
   if (!unlocked) {
     return (
@@ -746,7 +753,69 @@ export default function MatchPage() {
         </div>
       </section>
 
-      {/* 7. Love Languages + Male & Female Playbooks */}
+      {/* 7. Detailed Love Interest Profiles (Both Candidates) */}
+      <section className="mt-10 pt-6 border-t border-ink">
+        <div className="mb-4">
+          <p className="text-[10px] font-mono uppercase tracking-[0.14em] text-vermilion font-bold">
+            Individual Romantic Blueprint · D1 7th · 5th · Venus · Mars · Moon · Jaimini DK/UL · D9
+          </p>
+          <h2 className="font-serif text-2xl sm:text-3xl font-semibold text-ink mt-0.5">
+            Detailed Love Interest Profiles (Who Each Candidate Falls For)
+          </h2>
+          <p className="text-xs text-umber mt-1 max-w-3xl">
+            Computed independently from each person’s natal birth chart — revealing the exact partner archetype they naturally gravitate toward, immediate attraction triggers, hard dealbreakers, falling style, likely meeting settings, long-term Navamsha evolution, and a concrete everyday scenario.
+          </p>
+        </div>
+
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+          {[
+            { label: `${inputA.name || 'Candidate A'} (${inputA.gender})`, li: report.loveInterestA, accent: 'text-vermilion', border: 'border-l-vermilion' },
+            { label: `${bName || 'Candidate B'} (${bGender})`, li: report.loveInterestB, accent: 'text-teal', border: 'border-l-teal' },
+          ].map(({ label, li, accent, border }) => (
+            <div key={label} className={`bg-[#FAF6EE] border-l-2 ${border} border-t border-r border-b border-rule p-5 space-y-3.5 text-xs leading-relaxed break-inside-avoid`}>
+              <div className="pb-2.5 border-b border-rule">
+                <p className={`text-[10px] font-mono uppercase tracking-[0.12em] font-bold ${accent}`}>{label}</p>
+                <h3 className="font-serif text-2xl font-semibold text-ink mt-0.5">{li.archetype}</h3>
+                <p className="font-mono text-[10px] text-stone mt-1 leading-snug">{li.chartBasis}</p>
+              </div>
+
+              <div>
+                <p className="font-mono text-[10px] uppercase tracking-[0.1em] font-bold text-ink mb-1">Who They Naturally Fall For</p>
+                <ul className="list-disc list-inside space-y-1 text-ink">
+                  {li.partnerTraits.map((t) => <li key={t}>{t}</li>)}
+                </ul>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
+                <div className="border border-rule bg-paper/50 p-3">
+                  <p className="font-mono text-[10px] uppercase tracking-[0.1em] font-bold text-teal mb-1">Immediate Triggers</p>
+                  <ul className="list-disc list-inside space-y-1 text-umber">
+                    {li.immediateTriggers.map((tr) => <li key={tr}>{tr}</li>)}
+                  </ul>
+                </div>
+                <div className="border border-rule bg-paper/50 p-3">
+                  <p className="font-mono text-[10px] uppercase tracking-[0.1em] font-bold text-vermilion mb-1">Dealbreakers / Turn-Offs</p>
+                  <ul className="list-disc list-inside space-y-1 text-umber">
+                    {li.dealbreakers.map((db) => <li key={db}>{db}</li>)}
+                  </ul>
+                </div>
+              </div>
+
+              <p><strong>How They Fall in Love:</strong> <span className="text-umber">{li.howTheyFall}</span></p>
+              <p><strong>How They Show Love:</strong> <span className="text-umber">{li.howTheyShowLove}</span></p>
+              <p><strong>Likely Meeting Context:</strong> <span className="text-umber">{li.likelyMeetingContext}</span></p>
+              <p><strong>D9 Navamsha Long-Term Shift:</strong> <span className="text-umber">{li.d9Layer}</span></p>
+
+              <div className="border-l-2 border-brass bg-[#F2EBDC] px-3 py-2">
+                <p className="font-mono text-[10px] uppercase tracking-[0.1em] font-bold text-brass mb-0.5">Example Scenario (Cause → Attraction)</p>
+                <p className="text-umber italic">{li.exampleScenario}</p>
+              </div>
+            </div>
+          ))}
+        </div>
+      </section>
+
+      {/* 8. Love Languages + Male & Female Playbooks */}
       <section className="mt-10 pt-6 border-t border-ink">
         <h2 className="font-serif text-2xl sm:text-3xl font-semibold text-ink mb-4">
           Love Languages &amp; Detailed Partner Playbooks
@@ -785,7 +854,7 @@ export default function MatchPage() {
         </div>
       </section>
 
-      {/* 8. If Candidates Are Not Interested */}
+      {/* 9. If Candidates Are Not Interested */}
       <section className="mt-10 pt-6 border-t border-ink">
         <div className="mb-4">
           <p className="text-[10px] font-mono uppercase tracking-[0.14em] text-brass">Respectful Guidance · Mutual Consent First</p>
@@ -819,7 +888,7 @@ export default function MatchPage() {
         </div>
       </section>
 
-      {/* 9. Timing Windows (Next 5 Years) */}
+      {/* 10. Timing Windows (Next 5 Years) */}
       <section className="mt-10 pt-6 border-t border-ink">
         <div className="flex flex-wrap items-baseline justify-between gap-2 mb-3">
           <h2 className="font-serif text-2xl sm:text-3xl font-semibold text-ink">
@@ -848,7 +917,7 @@ export default function MatchPage() {
         </div>
       </section>
 
-      {/* 10. Full Ashtakoota 8-Koota Weighted Table */}
+      {/* 11. Full Ashtakoota 8-Koota Weighted Table */}
       <section className="mt-10 pt-6 border-t border-ink">
         <h2 className="font-serif text-2xl font-semibold text-ink mb-3">Ashtakoota Weighted Breakdown (8 Kootas)</h2>
         <div className="overflow-x-auto border border-rule bg-[#FAF6EE]">
@@ -885,7 +954,7 @@ export default function MatchPage() {
         </div>
       </section>
 
-      {/* 11. Complete 12-Chapter Encyclopedic Volume (Print-Ready PDF Dossier) */}
+      {/* 12. Complete 12-Chapter Encyclopedic Volume (Print-Ready PDF Dossier) */}
       <EncyclopedicDossier
         chartA={chartA}
         chartB={chartB}
