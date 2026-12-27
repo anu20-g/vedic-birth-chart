@@ -270,11 +270,11 @@ function topBottomYears(slice: YearlyTrendPoint[], key: keyof Pick<YearlyTrendPo
 function wealthCapacityBand(capacityIndex: number) {
   if (capacityIndex >= 84) {
     return {
-      tier: 'Tier V · Exceptional Scaling',
-      digitsInr: '9–10 Digits (₹)',
-      inrRange: '₹15 Cr – ₹100 Cr+ band',
-      usdRange: '$2M – $12M+ indicative',
-      note: 'Top-end Dhana + Indu Lagna + horizon index — achievable when tied to scalable business equity, IP, or global tech/capital ownership rather than salary alone.',
+      tier: 'Tier V · Exceptional / Symbolic Peak',
+      digitsInr: '12–13 Digits (₹)',
+      inrRange: '₹10,000 Cr – ₹1,00,000 Cr (symbolic ceiling)',
+      usdRange: '$1.2B – $12B indicative ceiling',
+      note: 'Symbolic upper-tier ceiling reflecting extreme Dhana/Indu Lagna clusters — not a statistical prediction. Reaching this scale requires massive global enterprise ownership, capital compounding, and rare market timing.',
     };
   }
   if (capacityIndex >= 74) {
