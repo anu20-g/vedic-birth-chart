@@ -14,13 +14,16 @@ const NAV_ITEMS = [
   { href: '/jaimini/', label: 'Jaimini & BPHS' },
   { href: '/nakshatra/', label: 'Nakshatra & Daan' },
   { href: '/transits/', label: 'Future Reading' },
-  { href: '/dasha/', label: 'Vimshottari Dasha' },
+  { href: '/outlook/', label: '20-Yr Outlook' },
+  { href: '/dasha/', label: 'Dasha' },
+  { href: '/saved/', label: 'Saved Charts' },
+  { href: '/reverse/', label: 'Photo → DOB' },
   { href: '/match/', label: 'Match (Private)' },
 ];
 
 export function ShellHeader() {
   const pathname = usePathname();
-  const { input, chart, chartStyle, setChartStyle } = useChart();
+  const { input, chart, chartStyle, setChartStyle, theme, toggleTheme } = useChart();
 
   const isActive = (href: string) => {
     const clean = pathname.endsWith('/') ? pathname : `${pathname}/`;
@@ -34,9 +37,9 @@ export function ShellHeader() {
         <div className="flex flex-wrap items-center justify-between gap-3 py-3 border-b border-rule">
           <Link href="/" className="flex items-baseline gap-3 group">
             <svg width="26" height="26" viewBox="0 0 28 28" aria-hidden="true" className="shrink-0 translate-y-0.5">
-              <circle cx="14" cy="14" r="12" fill="none" stroke="#1C1917" strokeWidth="1.2" />
-              <polygon points="14,3 25,14 14,25 3,14" fill="none" stroke="#B03A1E" strokeWidth="1.2" />
-              <circle cx="14" cy="14" r="2.2" fill="#B03A1E" />
+              <circle cx="14" cy="14" r="12" fill="none" stroke="var(--hex-svg-stroke)" strokeWidth="1.2" />
+              <polygon points="14,3 25,14 14,25 3,14" fill="none" stroke="var(--hex-svg-accent)" strokeWidth="1.2" />
+              <circle cx="14" cy="14" r="2.2" fill="var(--hex-svg-accent)" />
             </svg>
             <div>
               <span className="font-serif text-2xl sm:text-[26px] font-semibold leading-none text-ink tracking-tight">
@@ -48,7 +51,16 @@ export function ShellHeader() {
             </div>
           </Link>
 
-          <div className="flex items-center gap-3">
+          <div className="flex items-center gap-2 sm:gap-3">
+            <button
+              type="button"
+              onClick={toggleTheme}
+              aria-label="Toggle dark or light theme"
+              className="border border-ink px-2.5 py-1 text-[11px] font-mono uppercase tracking-wider font-semibold text-ink hover:bg-paper transition-colors"
+              title="Switch between light parchment and warm night-ink theme"
+            >
+              {theme === 'dark' ? '☀ Light' : '☾ Dark'}
+            </button>
             <div className="flex border border-ink text-[11px] font-semibold uppercase tracking-wider" role="group" aria-label="Chart format">
               <button
                 type="button"

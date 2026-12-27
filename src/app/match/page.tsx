@@ -67,7 +67,7 @@ interface VaultPayload {
 const fmt = (d: Date) => d.toISOString().slice(0, 10);
 
 export default function MatchPage() {
-  const { chart: chartA, input: inputA, chartStyle, showOuter } = useChart();
+  const { chart: chartA, input: inputA, setInput: setInputA, savedCharts, chartStyle, showOuter } = useChart();
   const [vaultKey, setVaultKey] = useState<CryptoKey | null>(null);
   const [pwInput, setPwInput] = useState('');
   const [pwError, setPwError] = useState<string | null>(null);
@@ -264,6 +264,29 @@ export default function MatchPage() {
 
     setBHydrated(true);
     setVaultKey(key);
+
+    // Apply optional one-shot handoff from /saved/ strictly AFTER password unlock
+    try {
+      const handoffRaw = sessionStorage.getItem('jyotish_match_handoff_v1');
+      if (handoffRaw) {
+        sessionStorage.removeItem('jyotish_match_handoff_v1');
+        const { idA, idB } = JSON.parse(handoffRaw) as { idA?: string; idB?: string };
+        const recA = savedCharts.find((s) => s.id === idA);
+        const recB = savedCharts.find((s) => s.id === idB);
+        if (recA) setInputA(recA.input);
+        if (recB) {
+          setBName(recB.input.name || recB.label);
+          setBGender(recB.input.gender);
+          setBDob(recB.input.dob);
+          setBTob(recB.input.tob);
+          setBPlace(recB.input.place);
+          setBLat(recB.input.lat);
+          setBLon(recB.input.lon);
+          setBTz(recB.input.tz);
+          setBOffset(recB.input.utcOffset);
+        }
+      }
+    } catch { /* ignore */ }
   };
 
   const handleLock = () => {
@@ -406,6 +429,24 @@ export default function MatchPage() {
           <p className="font-mono text-xs text-teal mt-2">
             Lagna: {chartA.ascendant.signName} · Moon: {chartA.planets.find((p) => p.id === 'Moon')!.signName}
           </p>
+          {savedCharts.length > 0 && (
+            <div className="mt-3 pt-2.5 border-t border-rule">
+              <label className="block text-[10px] font-mono uppercase text-stone mb-1">Switch from Saved Library</label>
+              <select
+                className="almanac-input py-1 text-xs"
+                defaultValue=""
+                onChange={(e) => {
+                  const found = savedCharts.find((s) => s.id === e.target.value);
+                  if (found) setInputA(found.input);
+                }}
+              >
+                <option value="">Choose saved chart…</option>
+                {savedCharts.map((s) => (
+                  <option key={s.id} value={s.id}>{s.label} ({s.input.dob})</option>
+                ))}
+              </select>
+            </div>
+          )}
         </div>
 
         <div className="lg:col-span-8 bg-paper border border-ink p-4">
@@ -468,6 +509,34 @@ export default function MatchPage() {
               </button>
             </div>
           </div>
+
+          {savedCharts.length > 0 && (
+            <div className="mt-3 pt-2.5 border-t border-rule">
+              <label className="block text-[10px] font-mono uppercase text-stone mb-1">Load Partner from Saved Library ({savedCharts.length})</label>
+              <select
+                className="almanac-input py-1 text-xs"
+                defaultValue=""
+                onChange={(e) => {
+                  const found = savedCharts.find((s) => s.id === e.target.value);
+                  if (!found) return;
+                  setBName(found.input.name || found.label);
+                  setBGender(found.input.gender);
+                  setBDob(found.input.dob);
+                  setBTob(found.input.tob);
+                  setBPlace(found.input.place);
+                  setBLat(found.input.lat);
+                  setBLon(found.input.lon);
+                  setBTz(found.input.tz);
+                  setBOffset(found.input.utcOffset);
+                }}
+              >
+                <option value="">Choose saved chart for Candidate B…</option>
+                {savedCharts.map((s) => (
+                  <option key={s.id} value={s.id}>{s.label} ({s.input.dob})</option>
+                ))}
+              </select>
+            </div>
+          )}
 
           {savedProfiles.length > 0 && (
             <div className="mt-3 pt-2.5 border-t border-rule">

@@ -5,7 +5,8 @@ import { useChart } from './ChartContext';
 import { PlaceResult, reverseGeocode, resolveTimezoneForCoords, searchPlaces } from '@/lib/locations';
 
 export function BirthForm({ onSubmitted }: { onSubmitted?: () => void }) {
-  const { input, setInput, showDegrees, setShowDegrees, showOuter, setShowOuter, showNextSignPct, setShowNextSignPct } = useChart();
+  const { input, setInput, showDegrees, setShowDegrees, showOuter, setShowOuter, showNextSignPct, setShowNextSignPct, saveCurrentChart } = useChart();
+  const [savedNotice, setSavedNotice] = useState<string | null>(null);
   const [query, setQuery] = useState(input.place);
   const [results, setResults] = useState<PlaceResult[]>([]);
   const [open, setOpen] = useState(false);
@@ -76,6 +77,9 @@ export function BirthForm({ onSubmitted }: { onSubmitted?: () => void }) {
     <form
       onSubmit={(e) => {
         e.preventDefault();
+        saveCurrentChart();
+        setSavedNotice('Saved to Library');
+        window.setTimeout(() => setSavedNotice(null), 2200);
         onSubmitted?.();
       }}
       className="bg-paper border border-rule p-4 sm:p-5"
@@ -253,9 +257,25 @@ export function BirthForm({ onSubmitted }: { onSubmitted?: () => void }) {
             <span>Include Uranus / Neptune / Pluto</span>
           </label>
         </div>
-        <button type="submit" className="bg-ink text-parchment px-5 py-2 text-xs font-semibold uppercase tracking-widest hover:bg-vermilion transition-colors">
-          Update Ephemeris
-        </button>
+        <div className="flex flex-wrap items-center gap-2">
+          {savedNotice && <span className="text-[11px] font-mono font-semibold text-teal">{savedNotice}</span>}
+          <button
+            type="button"
+            onClick={() => {
+              const rec = saveCurrentChart();
+              if (rec) {
+                setSavedNotice(`Saved "${rec.label}"`);
+                window.setTimeout(() => setSavedNotice(null), 2400);
+              }
+            }}
+            className="border border-ink px-3.5 py-2 text-xs font-semibold uppercase tracking-widest text-ink hover:bg-paperDeep transition-colors"
+          >
+            Save Chart
+          </button>
+          <button type="submit" className="bg-ink text-parchment px-5 py-2 text-xs font-semibold uppercase tracking-widest hover:bg-vermilion transition-colors">
+            Update &amp; Save
+          </button>
+        </div>
       </div>
     </form>
   );

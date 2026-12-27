@@ -6,14 +6,78 @@
   --font-serif: 'Cormorant Garamond', Georgia, serif;
   --font-sans: 'DM Sans', system-ui, -apple-system, sans-serif;
   --font-mono: 'JetBrains Mono', ui-monospace, monospace;
+
+  /* Archival Light Parchang Theme */
+  --c-parchment: 246 241 231;
+  --c-paper: 239 232 218;
+  --c-paper-deep: 230 220 200;
+  --c-card: 250 246 238;
+  --c-rule: 209 198 176;
+  --c-ink: 28 25 23;
+  --c-umber: 78 71 65;
+  --c-stone: 115 106 97;
+  --c-vermilion: 176 58 30;
+  --c-vermilion-soft: 243 223 215;
+  --c-brass: 138 101 24;
+  --c-brass-soft: 242 231 204;
+  --c-teal: 27 84 80;
+  --c-teal-soft: 217 234 232;
+
+  --hex-svg-bg: #FAF6EE;
+  --hex-svg-center: #F3EDE0;
+  --hex-svg-stroke: #1C1917;
+  --hex-svg-grid: #7A6F5D;
+  --hex-svg-muted: #736A61;
+  --hex-svg-lagna-fill: #F3DFD7;
+  --hex-svg-accent: #B03A1E;
+  --hex-svg-teal: #1B5450;
+  --hex-input-bg: #FAF6EE;
+  --hex-input-border: #C5B89E;
+  --hex-input-focus: #FFFDF8;
+  --hex-td-border: #DED4C0;
+  --hex-scenario-bg: #F2EBDC;
+}
+
+html[data-theme='dark'] {
+  /* Warm Obsidian Night-Ink Theme (zero purple/blue SaaS tones) */
+  color-scheme: dark;
+  --c-parchment: 20 18 16;
+  --c-paper: 29 25 21;
+  --c-paper-deep: 40 35 29;
+  --c-card: 25 22 18;
+  --c-rule: 62 54 45;
+  --c-ink: 237 230 216;
+  --c-umber: 194 184 168;
+  --c-stone: 158 147 132;
+  --c-vermilion: 222 101 66;
+  --c-vermilion-soft: 58 31 24;
+  --c-brass: 207 163 68;
+  --c-brass-soft: 54 42 20;
+  --c-teal: 82 171 163;
+  --c-teal-soft: 21 48 46;
+
+  --hex-svg-bg: #1A1713;
+  --hex-svg-center: #24201A;
+  --hex-svg-stroke: #EDE6D8;
+  --hex-svg-grid: #6F6353;
+  --hex-svg-muted: #A99E8D;
+  --hex-svg-lagna-fill: #3A221B;
+  --hex-svg-accent: #E2704D;
+  --hex-svg-teal: #5CC0B6;
+  --hex-input-bg: #141210;
+  --hex-input-border: #4A4035;
+  --hex-input-focus: #1F1B17;
+  --hex-td-border: #332C24;
+  --hex-scenario-bg: #26211B;
 }
 
 @layer base {
   html, body {
-    background-color: #F6F1E7;
-    color: #1C1917;
+    background-color: rgb(var(--c-parchment));
+    color: rgb(var(--c-ink));
     font-family: var(--font-sans);
     -webkit-font-smoothing: antialiased;
+    transition: background-color 0.2s ease, color 0.2s ease;
   }
 
   h1, h2, h3, .font-display {
@@ -29,19 +93,19 @@
 /* Archival form inputs */
 .almanac-input {
   width: 100%;
-  background: #FAF6EE;
-  border: 1px solid #C5B89E;
+  background: var(--hex-input-bg);
+  border: 1px solid var(--hex-input-border);
   border-radius: 2px;
   padding: 0.55rem 0.7rem;
   font-size: 0.9rem;
-  color: #1C1917;
+  color: rgb(var(--c-ink));
   outline: none;
-  transition: border-color 0.15s ease;
+  transition: border-color 0.15s ease, background-color 0.15s ease;
 }
 
 .almanac-input:focus {
-  border-color: #B03A1E;
-  background: #FFFDF8;
+  border-color: rgb(var(--c-vermilion));
+  background: var(--hex-input-focus);
 }
 
 /* Ruled ledger tables */
@@ -57,29 +121,72 @@
   font-weight: 600;
   text-transform: uppercase;
   letter-spacing: 0.08em;
-  color: #736A61;
-  border-bottom: 1.5px solid #1C1917;
+  color: rgb(var(--c-stone));
+  border-bottom: 1.5px solid rgb(var(--c-ink));
   padding: 0.65rem 0.6rem;
   white-space: nowrap;
 }
 
 .ledger-table td {
   padding: 0.6rem 0.6rem;
-  border-bottom: 1px solid #DED4C0;
+  border-bottom: 1px solid var(--hex-td-border);
   white-space: nowrap;
 }
 
 .ledger-table tbody tr:hover {
-  background-color: #EFE8DA;
+  background-color: rgb(var(--c-paper));
+}
+
+.scenario-strip {
+  background-color: var(--hex-scenario-bg);
+}
+
+html[data-theme='dark'] .planet-ink {
+  filter: brightness(1.42) saturate(1.1);
+}
+
+/* Keep explicit light parchment surface overrides dark-mode safe */
+html[data-theme='dark'] .bg-\[\#FAF6EE\] {
+  background-color: rgb(var(--c-card)) !important;
+}
+html[data-theme='dark'] .bg-\[\#F2EBDC\] {
+  background-color: var(--hex-scenario-bg) !important;
+}
+html[data-theme='dark'] .bg-\[\#FFFDF8\] {
+  background-color: var(--hex-input-focus) !important;
 }
 
 @media print {
   header, nav, .no-print {
     display: none !important;
   }
+  html, html[data-theme='dark'] {
+    --c-parchment: 255 255 255;
+    --c-paper: 245 242 235;
+    --c-paper-deep: 235 230 220;
+    --c-card: 255 255 255;
+    --c-rule: 180 175 165;
+    --c-ink: 20 20 20;
+    --c-umber: 60 55 50;
+    --c-stone: 100 95 90;
+    --c-vermilion: 176 58 30;
+    --c-brass: 138 101 24;
+    --c-teal: 27 84 80;
+    --hex-svg-bg: #FFFFFF;
+    --hex-svg-center: #F3EDE0;
+    --hex-svg-stroke: #1C1917;
+    --hex-svg-grid: #7A6F5D;
+    --hex-svg-muted: #555;
+    --hex-td-border: #D5CEBE;
+    --hex-scenario-bg: #F4F0E6;
+  }
   body {
     background: #ffffff;
     font-size: 11px;
+    color: #111;
+  }
+  html[data-theme='dark'] .planet-ink {
+    filter: none;
   }
   .print-chapter {
     page-break-before: always;

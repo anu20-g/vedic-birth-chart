@@ -56,7 +56,7 @@ export function KundliSVG({
 
     return (
       <svg id={id} viewBox="0 0 360 360" className={`w-full h-auto block ${className}`} role="img" aria-label={`${varga.key} ${varga.name}`}>
-        <rect x="4" y="4" width="352" height="352" fill="#FAF6EE" stroke="#1C1917" strokeWidth="1.5" />
+        <rect x="4" y="4" width="352" height="352" fill="var(--hex-svg-bg)" stroke="var(--hex-svg-stroke)" strokeWidth="1.5" />
         {Array.from({ length: 12 }, (_, s) => {
           const [col, row] = signGrid[s];
           const x = pad + col * cell;
@@ -72,21 +72,21 @@ export function KundliSVG({
                 y={y}
                 width={cell}
                 height={cell}
-                fill={isLagna ? '#F3DFD7' : '#FAF6EE'}
-                stroke="#8A7E6B"
+                fill={isLagna ? 'var(--hex-svg-lagna-fill)' : 'var(--hex-svg-bg)'}
+                stroke="var(--hex-svg-grid)"
                 strokeWidth="1"
               />
               {isLagna && (
                 <>
-                  <line x1={x} y1={y + 16} x2={x + 16} y2={y} stroke="#B03A1E" strokeWidth="2" />
-                  <text x={x + 5} y={y + cell - 6} fontSize="9.5" fontWeight="700" fill="#B03A1E" fontFamily="var(--font-mono)">As</text>
+                  <line x1={x} y1={y + 16} x2={x + 16} y2={y} stroke="var(--hex-svg-accent)" strokeWidth="2" />
+                  <text x={x + 5} y={y + cell - 6} fontSize="9.5" fontWeight="700" fill="var(--hex-svg-accent)" fontFamily="var(--font-mono)">As</text>
                 </>
               )}
-              <text x={x + cell - 5} y={y + 12} textAnchor="end" fontSize="9" fill="#736A61" fontFamily="var(--font-mono)">
+              <text x={x + cell - 5} y={y + 12} textAnchor="end" fontSize="9" fill="var(--hex-svg-muted)" fontFamily="var(--font-mono)">
                 {s + 1} {SIGN_ABBR[s]}
               </text>
               {showOcc && (
-                <text x={x + cell - 5} y={y + cell - 6} textAnchor="end" fontSize="7.8" fontWeight="600" fill="#1B5450" fontFamily="var(--font-mono)">
+                <text x={x + cell - 5} y={y + cell - 6} textAnchor="end" fontSize="7.8" fontWeight="600" fill="var(--hex-svg-teal)" fontFamily="var(--font-mono)">
                   {getNextOccLabel(houseIdx, s)}
                 </text>
               )}
@@ -102,9 +102,10 @@ export function KundliSVG({
                     x={px}
                     y={py}
                     textAnchor="middle"
+                    className={isHl ? undefined : 'planet-ink'}
                     fontSize={isHl ? '12' : '10.2'}
                     fontWeight={isHl ? '800' : '700'}
-                    fill={isHl ? '#B03A1E' : p.inkColor}
+                    fill={isHl ? 'var(--hex-svg-accent)' : p.inkColor}
                     fontFamily="var(--font-mono)"
                   >
                     {planetLabel(p, showDegrees)}
@@ -114,14 +115,14 @@ export function KundliSVG({
             </g>
           );
         })}
-        <rect x={pad + cell} y={pad + cell} width={cell * 2} height={cell * 2} fill="#F3EDE0" stroke="#8A7E6B" strokeWidth="1" />
-        <text x="180" y="166" textAnchor="middle" fontSize="22" fontWeight="700" fill="#B03A1E" fontFamily="var(--font-serif)">
+        <rect x={pad + cell} y={pad + cell} width={cell * 2} height={cell * 2} fill="var(--hex-svg-center)" stroke="var(--hex-svg-grid)" strokeWidth="1" />
+        <text x="180" y="166" textAnchor="middle" fontSize="22" fontWeight="700" fill="var(--hex-svg-accent)" fontFamily="var(--font-serif)">
           {varga.key}
         </text>
-        <text x="180" y="186" textAnchor="middle" fontSize="10.5" fontWeight="600" fill="#1C1917" fontFamily="var(--font-sans)">
+        <text x="180" y="186" textAnchor="middle" fontSize="10.5" fontWeight="600" fill="var(--hex-svg-stroke)" fontFamily="var(--font-sans)">
           {varga.name}
         </text>
-        <text x="180" y="204" textAnchor="middle" fontSize="9.5" fill="#736A61" fontFamily="var(--font-mono)">
+        <text x="180" y="204" textAnchor="middle" fontSize="9.5" fill="var(--hex-svg-muted)" fontFamily="var(--font-mono)">
           Lagna: {varga.ascSignName}
         </text>
       </svg>
@@ -146,14 +147,14 @@ export function KundliSVG({
 
   return (
     <svg id={id} viewBox="0 0 360 360" className={`w-full h-auto block ${className}`} role="img" aria-label={`${varga.key} ${varga.name}`}>
-      <rect x="4" y="4" width="352" height="352" fill="#FAF6EE" stroke="#1C1917" strokeWidth="1.6" />
-      <g stroke="#7A6F5D" strokeWidth="1.1" fill="none">
+      <rect x="4" y="4" width="352" height="352" fill="var(--hex-svg-bg)" stroke="var(--hex-svg-stroke)" strokeWidth="1.6" />
+      <g stroke="var(--hex-svg-grid)" strokeWidth="1.1" fill="none">
         <line x1="4" y1="4" x2="356" y2="356" />
         <line x1="356" y1="4" x2="4" y2="356" />
         <polygon points="180,4 356,180 180,356 4,180" />
       </g>
       {/* Subtle tint on Lagna diamond (House 1) */}
-      <polygon points="180,4 268,92 180,180 92,92" fill="#B03A1E" fillOpacity="0.06" />
+      <polygon points="180,4 268,92 180,180 92,92" fill="var(--hex-svg-accent)" fillOpacity="0.09" />
 
       {Array.from({ length: 12 }, (_, idx) => {
         const h = idx + 1;
@@ -168,11 +169,11 @@ export function KundliSVG({
 
         return (
           <g key={h}>
-            <text x={pos.sx} y={pos.sy} textAnchor="middle" dominantBaseline="central" fontSize="10.5" fontWeight="600" fill="#736A61" fontFamily="var(--font-mono)">
+            <text x={pos.sx} y={pos.sy} textAnchor="middle" dominantBaseline="central" fontSize="10.5" fontWeight="600" fill="var(--hex-svg-muted)" fontFamily="var(--font-mono)">
               {curSignIdx + 1}
             </text>
             {showOcc && (
-              <text x={pos.ox} y={pos.oy} textAnchor="middle" dominantBaseline="central" fontSize="8.2" fontWeight="700" fill="#1B5450" fontFamily="var(--font-mono)">
+              <text x={pos.ox} y={pos.oy} textAnchor="middle" dominantBaseline="central" fontSize="8.2" fontWeight="700" fill="var(--hex-svg-teal)" fontFamily="var(--font-mono)">
                 {getNextOccLabel(idx, curSignIdx)}
               </text>
             )}
@@ -181,7 +182,13 @@ export function KundliSVG({
                 {row.map((p, pIdx) => {
                   const isHl = highlightPlanetId === p.id;
                   return (
-                    <tspan key={p.id} fill={isHl ? '#B03A1E' : p.inkColor} fontSize={isHl ? '12' : '10.5'} fontWeight={isHl ? '800' : '700'}>
+                    <tspan
+                      key={p.id}
+                      className={isHl ? undefined : 'planet-ink'}
+                      fill={isHl ? 'var(--hex-svg-accent)' : p.inkColor}
+                      fontSize={isHl ? '12' : '10.5'}
+                      fontWeight={isHl ? '800' : '700'}
+                    >
                       {pIdx > 0 ? ' ' : ''}{planetLabel(p, showDegrees)}
                     </tspan>
                   );
@@ -191,10 +198,10 @@ export function KundliSVG({
           </g>
         );
       })}
-      <text x="180" y="174" textAnchor="middle" dominantBaseline="central" fontSize="11" fontWeight="700" fill="#B03A1E" fillOpacity="0.6" fontFamily="var(--font-mono)">
+      <text x="180" y="174" textAnchor="middle" dominantBaseline="central" fontSize="11" fontWeight="700" fill="var(--hex-svg-accent)" fillOpacity="0.72" fontFamily="var(--font-mono)">
         {varga.key}
       </text>
-      <text x="180" y="189" textAnchor="middle" dominantBaseline="central" fontSize="8" fontWeight="600" fill="#736A61" fillOpacity="0.7" fontFamily="var(--font-mono)">
+      <text x="180" y="189" textAnchor="middle" dominantBaseline="central" fontSize="8" fontWeight="600" fill="var(--hex-svg-muted)" fillOpacity="0.82" fontFamily="var(--font-mono)">
         {varga.ascSignName.slice(0, 3).toUpperCase()}
       </text>
     </svg>
