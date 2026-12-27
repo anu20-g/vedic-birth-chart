@@ -221,14 +221,15 @@ function scoreYearPoint(
   if ([1, 6, 8].includes(raL)) health -= 5;
   health += w([l1, 'Sun', 'Moon']) - w([l6, l8, l12]) * 0.6;
 
-  // Wealth & Finances (includes classical Indu Lagna occupancy & 2nd–11th lord linkage)
+  // Wealth & Finances (centered realistically so average charts score ~48–60, rare stelliums reach 80+)
+  const induPts = induOccCount >= 3 ? Math.min(16, induOccCount * 4) : induOccCount * 2.5;
   let wealth =
-    58 +
+    42 +
     planetStrengthBonus(chart, l2) * 0.4 +
     planetStrengthBonus(chart, l11) * 0.4 +
     planetStrengthBonus(chart, 'Jupiter') * 0.25 +
-    Math.min(9, induOccCount * 3) +
-    (twoElevenLinked ? 6 : 0) +
+    induPts +
+    (twoElevenLinked ? 8 : 0) +
     dhanaBonus;
   if ([2, 5, 9, 11].includes(jupL)) wealth += 12;
   if ([2, 5, 7, 9, 11].includes(jupM)) wealth += 8;
@@ -281,7 +282,7 @@ function topBottomYears(slice: YearlyTrendPoint[], key: keyof Pick<YearlyTrendPo
 }
 
 function wealthCapacityBand(capacityIndex: number) {
-  if (capacityIndex >= 84) {
+  if (capacityIndex >= 80) {
     return {
       tier: 'Tier V · Exceptional / Symbolic Peak',
       digitsInr: '12–13 Digits (₹)',
@@ -290,7 +291,7 @@ function wealthCapacityBand(capacityIndex: number) {
       note: 'Symbolic upper-tier ceiling reflecting extreme Dhana/Indu Lagna clusters — not a statistical prediction. Reaching this scale requires massive global enterprise ownership, capital compounding, and rare market timing.',
     };
   }
-  if (capacityIndex >= 74) {
+  if (capacityIndex >= 72) {
     return {
       tier: 'Tier IV · High Net-Worth (Crorepati+)',
       digitsInr: '8–9 Digits (₹)',
@@ -299,7 +300,7 @@ function wealthCapacityBand(capacityIndex: number) {
       note: 'Strong multi-source compounding capacity across 10–20 years via career leadership, investments, or owned business equity.',
     };
   }
-  if (capacityIndex >= 62) {
+  if (capacityIndex >= 60) {
     return {
       tier: 'Tier III · Strong Upper-Middle / Accumulator',
       digitsInr: '7–8 Digits (₹)',
@@ -308,7 +309,7 @@ function wealthCapacityBand(capacityIndex: number) {
       note: 'Consistent savings discipline and asset allocation push net worth cleanly across seven to eight figures INR over a full compounding decade.',
     };
   }
-  if (capacityIndex >= 50) {
+  if (capacityIndex >= 48) {
     return {
       tier: 'Tier II · Steady Builder',
       digitsInr: '7 Digits (₹)',
@@ -396,7 +397,7 @@ export function computeLifeOutlook(chart: ChartData): LifeOutlookReport {
   const p2Obj = chart.planets.find((p) => p.id === l2)!;
   const p11Obj = chart.planets.find((p) => p.id === l11)!;
   const twoElevenLinked = p2Obj.signIdx === p11Obj.signIdx || Math.abs(p2Obj.house - p11Obj.house) === 6;
-  const dhanaBonus = Math.min(5, Math.floor(dhanaYogas.length / 2));
+  const dhanaBonus = Math.min(6, dhanaYogas.length * 1.5);
 
   // Mental Resilience & Core Endurance Index (separate from acute stress/Sade Sati friction)
   const resilienceIdx = clamp(
@@ -475,9 +476,9 @@ export function computeLifeOutlook(chart: ChartData): LifeOutlookReport {
       milestones.push(`No Sade Sati or Ashtama Shani peaks detected — steady compounding across ${baseYear}–${baseYear + yrs}.`);
     }
 
-    // Horizon-scaled compounding adjustment for indicative Wealth Capacity
+    // Horizon-scaled compounding adjustment (no constant inflation offset)
     const horizonBoost = yrs >= 20 ? 7 : yrs >= 15 ? 5 : yrs >= 10 ? 3 : yrs >= 5 ? 1 : -3;
-    const wealthCapacityIdx = clamp(wScore * 0.8 + Math.max(serviceIdx, bizIdx) * 0.14 + horizonBoost + 6);
+    const wealthCapacityIdx = clamp(wScore * 0.85 + (Math.max(serviceIdx, bizIdx) - 50) * 0.3 + horizonBoost);
     const wBand = wealthCapacityBand(wealthCapacityIdx);
 
     // Separate Classical Text Rating (Indu Lagna occupants, 2-11 link, and caveats)
