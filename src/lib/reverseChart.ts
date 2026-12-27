@@ -456,28 +456,35 @@ export function solveBirthFromChart(params: {
   const endMs = Date.UTC(endYear, 11, 31, 23, 0, 0);
   const dayMs = 86400000;
 
-  // Stage 1: Coarse scan every 5 days checking slow planets + Sun
-  const coarseHits: number[] = [];
+  // Stage 1: Coarse scan every 5 days — fault-tolerant (keeps exact hits first, falls back to best partial matches if 1–2 OCR rows are wrong)
   const step5d = 5 * dayMs;
+  const coarseScored: Array<{ t: number; misses: number; errSum: number }> = [];
   for (let t = startMs; t <= endMs; t += step5d) {
     const d = new Date(t);
     const ayan = computeAyanamsa(d, ayanamsaSystem);
-    let ok = true;
+    let misses = 0;
+    let errSum = 0;
     for (const c of slowPlanets) {
       const err = errAgainstConstraint(getPlanetSiderealLon(c.id, d, ayan), c);
-      if (err > (c.degInSign !== null ? 4.5 : 3.5)) {
-        ok = false;
-        break;
-      }
+      errSum += Math.min(err, 30);
+      if (err > (c.degInSign !== null ? 5.5 : 4.5)) misses += 1;
     }
-    if (!ok) continue;
     const sunC = mediumPlanets.find((x) => x.id === 'Sun');
-    if (sunC && errAgainstConstraint(getPlanetSiderealLon('Sun', d, ayan), sunC) > 7.5) continue;
-    coarseHits.push(t);
+    if (sunC) {
+      const sErr = errAgainstConstraint(getPlanetSiderealLon('Sun', d, ayan), sunC);
+      errSum += Math.min(sErr, 30);
+      if (sErr > 8.5) misses += 1;
+    }
+    coarseScored.push({ t, misses, errSum });
   }
 
-  // Stage 2: Refine around coarse hits at 1-day steps checking all non-Moon planets
-  const dayHits: Array<{ t: number; score: number }> = [];
+  // Prefer zero-miss windows; if none exist (e.g. 1 OCR misread or different Ayanamsa), take closest partial windows!
+  coarseScored.sort((a, b) => a.misses - b.misses || a.errSum - b.errSum);
+  const zeroMissCoarse = coarseScored.filter((x) => x.misses === 0);
+  const coarseHits = (zeroMissCoarse.length > 0 ? zeroMissCoarse.slice(0, 180) : coarseScored.slice(0, 90)).map((x) => x.t);
+
+  // Stage 2: Refine around coarse hits at 1-day steps using capped outlier penalty (never throws away the whole search!)
+  const dayHits: Array<{ t: number; matched: number; score: number }> = [];
   const seenDay = new Set<number>();
   for (const center of coarseHits) {
     for (let dt = -5 * dayMs; dt <= 5 * dayMs; dt += dayMs) {
@@ -490,26 +497,22 @@ export function solveBirthFromChart(params: {
       const d = new Date(t);
       const ayan = computeAyanamsa(d, ayanamsaSystem);
       let totalErr = 0;
-      let maxErr = 0;
+      let matched = 0;
       for (const c of planetConstraints) {
         if (c.id === 'Moon') continue;
         const err = errAgainstConstraint(getPlanetSiderealLon(c.id, d, ayan), c);
-        totalErr += err;
-        if (err > maxErr) maxErr = err;
-        if (err > (c.degInSign !== null ? 8 : 6)) {
-          maxErr = 999;
-          break;
-        }
+        totalErr += Math.min(err, 30); // Capped so 1 OCR typo cannot hide the true date!
+        if (err <= (c.degInSign !== null ? 6 : 3)) matched += 1;
       }
-      if (maxErr < 900) dayHits.push({ t, score: totalErr });
+      dayHits.push({ t, matched, score: totalErr });
     }
   }
 
-  dayHits.sort((a, b) => a.score - b.score);
-  const topDays = dayHits.slice(0, 40);
+  dayHits.sort((a, b) => b.matched - a.matched || a.score - b.score);
+  const topDays = dayHits.slice(0, 45);
 
   // Stage 3: 30-min scan + ultra-fine 2-min scan directly at fixedLocation (lat, lon)
-  const candidates: Array<{ t: number; errSum: number; maxErr: number; errs: ReverseCandidate['perPlanetErrors']; ascErr: number }> = [];
+  const candidates: Array<{ t: number; matched: number; errSum: number; maxErr: number; errs: ReverseCandidate['perPlanetErrors']; ascErr: number }> = [];
   const hasFineDeg = Boolean(ascConstraint?.degInSign !== null || moonConstraint?.degInSign !== null);
   const coarseHourMs = 30 * 60000;
   const fineStepMs = hasFineDeg ? 2 * 60000 : 10 * 60000;
@@ -519,30 +522,35 @@ export function solveBirthFromChart(params: {
     const ayan = computeAyanamsa(d, ayanamsaSystem);
     let sum = 0;
     let mx = 0;
+    let matched = 0;
     for (const c of planetConstraints) {
       const err = errAgainstConstraint(getPlanetSiderealLon(c.id, d, ayan), c);
-      sum += err;
+      sum += Math.min(err, 30);
+      if (err <= 2.0) matched += 1;
       if (err > mx) mx = err;
     }
     let ascErr = 0;
     if (ascConstraint && ascConstraint.signIdx !== null) {
       const ascSid = norm360(computeAnglesTropical(d, fixedLocation.lat, fixedLocation.lon).ascTrop - ayan);
       ascErr = errAgainstConstraint(ascSid, ascConstraint);
-      sum += ascErr; // Full weight because exact (lat, lon) is locked!
+      sum += Math.min(ascErr, 30); // Full weight because exact (lat, lon) is locked!
+      if (ascErr <= 2.0) matched += 1;
       if (ascErr > mx) mx = ascErr;
     }
-    return { sum, mx, ascErr };
+    return { sum, mx, matched, ascErr };
   };
 
   for (const dh of topDays) {
     let bestT = dh.t;
     let bestSum = Infinity;
     let bestMax = Infinity;
+    let bestMatched = -1;
     let bestAscErr = 0;
 
     for (let dt = -12 * 3600000; dt <= 12 * 3600000; dt += coarseHourMs) {
       const r = evalAt(dh.t + dt);
-      if (r.sum < bestSum) {
+      if (r.matched > bestMatched || (r.matched === bestMatched && r.sum < bestSum)) {
+        bestMatched = r.matched;
         bestSum = r.sum;
         bestMax = r.mx;
         bestAscErr = r.ascErr;
@@ -552,7 +560,8 @@ export function solveBirthFromChart(params: {
 
     for (let dt = -45 * 60000; dt <= 45 * 60000; dt += fineStepMs) {
       const r = evalAt(bestT + dt);
-      if (r.sum < bestSum) {
+      if (r.matched > bestMatched || (r.matched === bestMatched && r.sum < bestSum)) {
+        bestMatched = r.matched;
         bestSum = r.sum;
         bestMax = r.mx;
         bestAscErr = r.ascErr;
@@ -584,10 +593,10 @@ export function solveBirthFromChart(params: {
       });
     }
 
-    candidates.push({ t: bestT, errSum: bestSum, maxErr: bestMax, errs, ascErr: bestAscErr });
+    candidates.push({ t: bestT, matched: bestMatched, errSum: bestSum, maxErr: bestMax, errs, ascErr: bestAscErr });
   }
 
-  candidates.sort((a, b) => a.errSum - b.errSum);
+  candidates.sort((a, b) => b.matched - a.matched || a.errSum - b.errSum);
   const deduped: typeof candidates = [];
   for (const c of candidates) {
     if (!deduped.some((x) => Math.abs(x.t - c.t) < dayMs)) deduped.push(c);
@@ -599,8 +608,13 @@ export function solveBirthFromChart(params: {
     const matchedCount = cand.errs.filter((e) => e.errDeg <= 1.5).length;
     const total = cand.errs.length;
     const avgErr = cand.errs.reduce((acc, e) => acc + e.errDeg, 0) / Math.max(1, total);
-    const confidence = Math.max(5, Math.min(99, Math.round((1 - Math.min(avgErr, 20) / 22) * 100)));
+    const matchRatio = matchedCount / Math.max(1, total);
+    const errScore = Math.max(0, 1 - Math.min(avgErr, 25) / 28);
+    const confidence = Math.max(5, Math.min(99, Math.round((matchRatio * 0.65 + errScore * 0.35) * 100)));
     const { dob, tob } = fmtLocal(utcDate, fixedLocation.offsetMinutes);
+    const partialNote = matchedCount < total
+      ? ` Best partial match (${matchedCount}/${total} within 1.5° — red rows below likely indicate an OCR misread, wrong year range, or different Ayanamsa).`
+      : '';
 
     return {
       utcDate,
@@ -618,7 +632,7 @@ export function solveBirthFromChart(params: {
       matchedCount,
       totalConstraints: total,
       perPlanetErrors: cand.errs,
-      locationNote: `Solved strictly at your fixed birthplace (${fixedLocation.name}: ${fixedLocation.lat.toFixed(5)}°, ${fixedLocation.lon.toFixed(5)}°, ${fixedLocation.tz} / UTC${formatOffset(fixedLocation.offsetMinutes)})${hasFineDeg ? ' using 2-minute precision.' : ' — add exact Moon/Asc degrees to narrow local time to minutes.'}`,
+      locationNote: `Solved strictly at your fixed birthplace (${fixedLocation.name}: ${fixedLocation.lat.toFixed(5)}°, ${fixedLocation.lon.toFixed(5)}°, ${fixedLocation.tz} / UTC${formatOffset(fixedLocation.offsetMinutes)})${hasFineDeg ? ' using 2-minute precision.' : ' — add exact Moon/Asc degrees to narrow local time to minutes.'}${partialNote}`,
     };
   });
 }
