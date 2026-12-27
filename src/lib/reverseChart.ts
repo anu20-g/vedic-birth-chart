@@ -33,6 +33,7 @@ export interface ReverseCandidate {
   utcDate: Date;
   dob: string; // local date under fixed location offset
   tob: string; // local time HH:MM:SS under fixed location offset
+  validWindow: string | null; // local HH:MM → HH:MM window when exact degree is missing
   utcOffset: string;
   offsetMinutes: number;
   lat: number;
@@ -304,14 +305,30 @@ export function parseChartOcrText(rawText: string): TargetPlanetConstraint[] {
   return fillRahuKetuMirror(out);
 }
 
+function northIndianHouse(u: number, v: number): number {
+  const a = u + v;
+  const b = u - v;
+  if (a > 0.5 && a < 1.5 && b > -0.5 && b < 0.5) {
+    if (u >= v && a <= 1) return 1;
+    if (u < v && a < 1) return 4;
+    if (u < v && a >= 1) return 7;
+    return 10;
+  }
+  if (a <= 0.5) return u < v ? 3 : 2;
+  if (b <= -0.5) return a < 1 ? 5 : 6;
+  if (a >= 1.5) return u < v ? 8 : 9;
+  return a > 1 ? 11 : 12;
+}
+
 /**
- * Spatial bounding-box parser for North Indian diamond / South Indian grid chart images:
- * associates planet tokens (Su, Mo, Ma, Me, Ju, Ve, Sa, Ra, Ke, As) with the nearest sign number (1–12).
+ * Spatial bounding-box parser for North Indian diamond / South Indian grid chart images.
+ * Uses exact 12-house polygon geometry + majority-voted Ascendant for North Indian diamonds
+ * (prevents off-center planets inside wide diamonds from attaching to neighboring houses!).
  */
 export function parseSpatialWords(words: OcrWordBox[]): TargetPlanetConstraint[] {
   const out = emptyConstraints();
   const signNodes: Array<{ signIdx: number; cx: number; cy: number }> = [];
-  const planetNodes: Array<{ id: TargetPlanetConstraint['id']; cx: number; cy: number; deg: number | null }> = [];
+  const planetNodes: Array<{ id: TargetPlanetConstraint['id']; cx: number; cy: number }> = [];
   const degNodes: Array<{ deg: number; cx: number; cy: number }> = [];
 
   for (const w of words) {
@@ -332,7 +349,7 @@ export function parseSpatialWords(words: OcrWordBox[]): TargetPlanetConstraint[]
     }
     for (const p of PLANET_ALIASES) {
       if (new RegExp(`^(?:${p.re.source.replace(/\\b/g, '')})$`, 'i').test(cleaned)) {
-        planetNodes.push({ id: p.id, cx, cy, deg: null });
+        planetNodes.push({ id: p.id, cx, cy });
         break;
       }
     }
@@ -340,28 +357,61 @@ export function parseSpatialWords(words: OcrWordBox[]): TargetPlanetConstraint[]
 
   if (signNodes.length < 4 || planetNodes.length < 2) return out;
 
-  // Estimate chart scale from sign bounding box spread
-  const xs = signNodes.map((s) => s.cx);
-  const ys = signNodes.map((s) => s.cy);
-  const maxSpan = Math.max(200, Math.max(...xs) - Math.min(...xs), Math.max(...ys) - Math.min(...ys));
-  const maxAttachDist = maxSpan * 0.34;
+  // Estimate chart square bounding box from sign + planet centroids
+  const allXs = [...signNodes.map((s) => s.cx), ...planetNodes.map((p) => p.cx)];
+  const allYs = [...signNodes.map((s) => s.cy), ...planetNodes.map((p) => p.cy)];
+  const minX = Math.min(...allXs);
+  const maxX = Math.max(...allXs);
+  const minY = Math.min(...allYs);
+  const maxY = Math.max(...allYs);
+  const boxW = Math.max(100, (maxX - minX) * 1.18);
+  const boxH = Math.max(100, (maxY - minY) * 1.18);
+  const ox = (minX + maxX - boxW) / 2;
+  const oy = (minY + maxY - boxH) / 2;
+  const maxSpan = Math.max(boxW, boxH);
+
+  // Vote for Ascendant sign under North Indian diamond geometry
+  const ascVotes = new Map<number, number>();
+  for (const sn of signNodes) {
+    const u = (sn.cx - ox) / boxW;
+    const v = (sn.cy - oy) / boxH;
+    if (u < -0.05 || u > 1.05 || v < -0.05 || v > 1.05) continue;
+    const h = northIndianHouse(Math.max(0, Math.min(1, u)), Math.max(0, Math.min(1, v)));
+    const inferredAsc = (sn.signIdx - (h - 1) + 12) % 12;
+    ascVotes.set(inferredAsc, (ascVotes.get(inferredAsc) ?? 0) + 1);
+  }
+  let bestAsc = 0;
+  let bestVotes = 0;
+  for (const [k, cnt] of ascVotes.entries()) {
+    if (cnt > bestVotes) { bestVotes = cnt; bestAsc = k; }
+  }
+  const useNorthPolygon = bestVotes >= Math.max(4, Math.ceil(signNodes.length * 0.55));
+
+  if (useNorthPolygon) {
+    const ascTarget = out.find((c) => c.id === 'Asc')!;
+    ascTarget.signIdx = bestAsc;
+  }
 
   for (const pn of planetNodes) {
-    let bestSign: number | null = null;
-    let bestDist = maxAttachDist;
-    for (const sn of signNodes) {
-      const dist = Math.hypot(pn.cx - sn.cx, pn.cy - sn.cy);
-      if (dist < bestDist) {
-        bestDist = dist;
-        bestSign = sn.signIdx;
+    let chosenSign: number | null = null;
+    if (useNorthPolygon) {
+      const u = Math.max(0, Math.min(1, (pn.cx - ox) / boxW));
+      const v = Math.max(0, Math.min(1, (pn.cy - oy) / boxH));
+      const h = northIndianHouse(u, v);
+      chosenSign = (bestAsc + h - 1) % 12;
+    } else {
+      let bestDist = maxSpan * 0.34;
+      for (const sn of signNodes) {
+        const dist = Math.hypot(pn.cx - sn.cx, pn.cy - sn.cy);
+        if (dist < bestDist) {
+          bestDist = dist;
+          chosenSign = sn.signIdx;
+        }
       }
     }
-    if (bestSign === null) continue;
+    if (chosenSign === null) continue;
     const target = out.find((c) => c.id === pn.id)!;
-    if (target.signIdx === null) {
-      target.signIdx = bestSign;
-    }
-    // Check nearby degree token (typically directly right of planet code)
+    if (target.signIdx === null) target.signIdx = chosenSign;
     if (target.degInSign === null) {
       let bestDegDist = maxSpan * 0.14;
       let chosenDeg: number | null = null;
@@ -604,7 +654,28 @@ export function solveBirthFromChart(params: {
   }
 
   return deduped.map((cand) => {
-    const utcDate = new Date(cand.t);
+    // If exact zero-error plateau exists (signs-only input), center timestamp inside the true valid time window!
+    let finalT = cand.t;
+    let validWindow: string | null = null;
+    if (!hasFineDeg && cand.errSum < 0.01) {
+      let winStart = cand.t;
+      let winEnd = cand.t;
+      const step5m = 5 * 60000;
+      for (let dt = step5m; dt <= 4 * 3600000; dt += step5m) {
+        if (evalAt(cand.t - dt).sum < 0.01) winStart = cand.t - dt;
+        else break;
+      }
+      for (let dt = step5m; dt <= 4 * 3600000; dt += step5m) {
+        if (evalAt(cand.t + dt).sum < 0.01) winEnd = cand.t + dt;
+        else break;
+      }
+      finalT = Math.round((winStart + winEnd) / 2);
+      const sLoc = fmtLocal(new Date(winStart), fixedLocation.offsetMinutes);
+      const eLoc = fmtLocal(new Date(winEnd), fixedLocation.offsetMinutes);
+      validWindow = `${sLoc.tob.slice(0, 5)} → ${eLoc.tob.slice(0, 5)}`;
+    }
+
+    const utcDate = new Date(finalT);
     const matchedCount = cand.errs.filter((e) => e.errDeg <= 1.5).length;
     const total = cand.errs.length;
     const avgErr = cand.errs.reduce((acc, e) => acc + e.errDeg, 0) / Math.max(1, total);
@@ -620,6 +691,7 @@ export function solveBirthFromChart(params: {
       utcDate,
       dob,
       tob,
+      validWindow,
       utcOffset: formatOffset(fixedLocation.offsetMinutes),
       offsetMinutes: fixedLocation.offsetMinutes,
       lat: fixedLocation.lat,
@@ -632,7 +704,7 @@ export function solveBirthFromChart(params: {
       matchedCount,
       totalConstraints: total,
       perPlanetErrors: cand.errs,
-      locationNote: `Solved strictly at your fixed birthplace (${fixedLocation.name}: ${fixedLocation.lat.toFixed(5)}°, ${fixedLocation.lon.toFixed(5)}°, ${fixedLocation.tz} / UTC${formatOffset(fixedLocation.offsetMinutes)})${hasFineDeg ? ' using 2-minute precision.' : ' — add exact Moon/Asc degrees to narrow local time to minutes.'}${partialNote}`,
+      locationNote: `Solved strictly at your fixed birthplace (${fixedLocation.name}: ${fixedLocation.lat.toFixed(5)}°, ${fixedLocation.lon.toFixed(5)}°, ${fixedLocation.tz} / UTC${formatOffset(fixedLocation.offsetMinutes)})${validWindow ? ` — showing midpoint of valid local window (${validWindow}). Add exact Moon/Asc degrees to narrow to ±2 min.` : hasFineDeg ? ' using 2-minute precision.' : ''}${partialNote}`,
     };
   });
 }

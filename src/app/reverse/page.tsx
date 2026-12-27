@@ -235,6 +235,22 @@ export default function ReverseLookupPage() {
         endYear: Math.min(2050, Math.max(startYear, endYear)),
         ayanamsaSystem: ayanamsa,
         fixedLocation,
+      }).map((cand) => {
+        // Recompute DST-accurate local offset for each candidate's actual calendar date (fixes summer DST in US/UK/EU)
+        if (!fixedLocation.tz.startsWith('UTC')) {
+          const dstOffMin = getUtcOffsetMinutesForLocal(cand.dob, cand.tob, fixedLocation.tz);
+          if (dstOffMin !== cand.offsetMinutes) {
+            const shifted = new Date(cand.utcDate.getTime() + dstOffMin * 60000).toISOString();
+            return {
+              ...cand,
+              dob: shifted.slice(0, 10),
+              tob: shifted.slice(11, 19),
+              offsetMinutes: dstOffMin,
+              utcOffset: formatOffsetMinutes(dstOffMin),
+            };
+          }
+        }
+        return cand;
       });
       setResults(solved);
       setSolving(false);
@@ -525,7 +541,7 @@ export default function ReverseLookupPage() {
               type="button"
               disabled={solving || !fixedLocation}
               onClick={handleSolve}
-              className="w-full bg-ink text-parchment py-2.5 text-xs font-mono uppercase tracking-widest font-semibold hover:bg-vermilion transition-colors disabled:opacity-45 disabled:cursor-not-allowed"
+              className="w-full select-none bg-ink text-parchment py-2.5 text-xs font-mono uppercase tracking-widest font-semibold hover:bg-vermilion transition-colors disabled:opacity-45 disabled:cursor-not-allowed"
             >
               {!fixedLocation
                 ? 'Lock Birth Location in Step 1 First'
@@ -554,6 +570,11 @@ export default function ReverseLookupPage() {
                     <h3 className="font-serif text-2xl font-semibold text-ink mt-0.5 tabular-nums">
                       {cand.dob} · {cand.tob} <span className="text-sm font-mono font-normal text-stone">(UTC{cand.utcOffset})</span>
                     </h3>
+                    {cand.validWindow && (
+                      <p className="font-mono text-[11px] font-bold text-brass mt-0.5">
+                        Valid Time Window (signs-only): {cand.validWindow}
+                      </p>
+                    )}
                     <p className="font-mono text-xs text-teal mt-0.5">
                       {cand.locationLabel} ({cand.lat.toFixed(5)}°, {cand.lon.toFixed(5)}°)
                     </p>
