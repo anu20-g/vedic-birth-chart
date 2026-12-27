@@ -271,18 +271,18 @@ function wealthCapacityBand(capacityIndex: number) {
   if (capacityIndex >= 84) {
     return {
       tier: 'Tier V · Exceptional Scaling',
-      digitsInr: '8–9+ Digits (₹)',
+      digitsInr: '9–10 Digits (₹)',
       inrRange: '₹15 Cr – ₹100 Cr+ band',
-      usdRange: '$2M – $15M+ indicative',
+      usdRange: '$2M – $12M+ indicative',
       note: 'Top-end Dhana + Indu Lagna + horizon index — achievable when tied to scalable business equity, IP, or global tech/capital ownership rather than salary alone.',
     };
   }
   if (capacityIndex >= 74) {
     return {
       tier: 'Tier IV · High Net-Worth (Crorepati+)',
-      digitsInr: '8 Digits (₹)',
-      inrRange: '₹2 Cr – ₹15 Cr band',
-      usdRange: '$300K – $2M indicative',
+      digitsInr: '8–9 Digits (₹)',
+      inrRange: '₹3 Cr – ₹15 Cr band',
+      usdRange: '$360K – $1.8M indicative',
       note: 'Strong multi-source compounding capacity across 10–20 years via career leadership, investments, or owned business equity.',
     };
   }
@@ -290,25 +290,25 @@ function wealthCapacityBand(capacityIndex: number) {
     return {
       tier: 'Tier III · Strong Upper-Middle / Accumulator',
       digitsInr: '7–8 Digits (₹)',
-      inrRange: '₹50 Lakh – ₹3 Cr band',
-      usdRange: '$100K – $500K indicative',
-      note: 'Consistent savings discipline and asset allocation push net worth comfortably into seven/eight figures INR over a full compounding decade.',
+      inrRange: '₹75 Lakh – ₹3 Cr band',
+      usdRange: '$90K – $360K indicative',
+      note: 'Consistent savings discipline and asset allocation push net worth cleanly across seven to eight figures INR over a full compounding decade.',
     };
   }
   if (capacityIndex >= 50) {
     return {
       tier: 'Tier II · Steady Builder',
-      digitsInr: '6–7 Digits (₹)',
-      inrRange: '₹10 Lakh – ₹60 Lakh band',
-      usdRange: '$25K – $150K indicative',
+      digitsInr: '7 Digits (₹)',
+      inrRange: '₹15 Lakh – ₹75 Lakh band',
+      usdRange: '$18K – $90K indicative',
       note: 'Reliable earning baseline; leaps higher primarily through rare skill specialization, low debt, and automated equity/index saving.',
     };
   }
   return {
     tier: 'Tier I · Foundation & Stabilization',
-    digitsInr: '6 Digits (₹)',
+    digitsInr: '6–7 Digits (₹)',
     inrRange: '₹2 Lakh – ₹15 Lakh band',
-    usdRange: '$10K – $40K indicative',
+    usdRange: '$2.4K – $18K indicative',
     note: 'Cashflow asks for disciplined budgeting and zero speculative leverage during this cycle before scaling into larger reserves.',
   };
 }
@@ -453,6 +453,22 @@ export function computeLifeOutlook(chart: ChartData): LifeOutlookReport {
     const wealthCapacityIdx = clamp(wScore * 0.72 + Math.max(serviceIdx, bizIdx) * 0.14 + horizonBoost + induBonus + yogaBonus + 5);
     const wBand = wealthCapacityBand(wealthCapacityIdx);
 
+    // Separate Classical Text Rating (Indu Lagna occupants, 2-11 link, and caveats)
+    const p2Obj = chart.planets.find((p) => p.id === l2)!;
+    const p11Obj = chart.planets.find((p) => p.id === l11)!;
+    const twoElevenLinked = p2Obj.signIdx === p11Obj.signIdx || Math.abs(p2Obj.house - p11Obj.house) === 6;
+    const classicalTier =
+      indu.occupants.length >= 3 && twoElevenLinked ? 'Rare Stellium + 2–11 Lock (Very High)'
+      : indu.occupants.length >= 2 || (indu.occupants.length >= 1 && twoElevenLinked) ? 'Strong Dhana Cluster'
+      : twoElevenLinked || dhanaYogas.length >= 3 ? 'Solid Classical Yogas'
+      : 'Moderate / Steady';
+    const wealthCaveats: string[] = [];
+    for (const o of indu.occupants) {
+      if (o.isCombust) wealthCaveats.push(`${o.id} combust`);
+      if (o.degInSign >= 29 || o.degInSign < 1) wealthCaveats.push(`${o.id} sandhi (${o.degInSign.toFixed(1)}°)`);
+    }
+    if (moon.dignity === 'Debilitated') wealthCaveats.push(`Moon debilitated (H${moon.house})`);
+
     const hTB = topBottomYears(slice, 'health');
     const wTB = topBottomYears(slice, 'wealth');
     const cTB = topBottomYears(slice, 'career');
@@ -549,9 +565,9 @@ export function computeLifeOutlook(chart: ChartData): LifeOutlookReport {
             { label: 'Indicative Digits (INR)', value: wBand.digitsInr },
             { label: 'Indicative INR Band', value: wBand.inrRange },
             { label: 'Global Equivalent', value: wBand.usdRange },
-            { label: 'Indu Lagna (Wealth)', value: `${indu.signName} (H${indu.houseFromLagna})` },
+            { label: 'Classical Text Rating', value: classicalTier },
+            { label: 'Indu Lagna Occupants', value: `${indu.signName} (H${indu.houseFromLagna}) · ${indu.occupants.length}` },
             { label: 'D2 Hora Split', value: `${sunHoraCount} Sun / ${moonHoraCount} Moon` },
-            { label: 'Wealth Capacity Index', value: `${wealthCapacityIdx} / 100` },
           ],
           peakYears: wTB.top,
           watchYears: wTB.bot,
@@ -566,6 +582,10 @@ export function computeLifeOutlook(chart: ChartData): LifeOutlookReport {
             {
               title: 'Possible Net-Worth Tier & Why',
               detail: `${wBand.tier} (${wBand.digitsInr} — ${wBand.inrRange}, ~${wBand.usdRange}). ${wBand.note} Indu Lagna formula: 9th lord from Lagna (${indu.lagna9Lord}) + 9th lord from Moon (${indu.moon9Lord}) = ${indu.kalaSum} Kalas → mod 12 = ${indu.remainder} → ${indu.signName} (H${indu.houseFromLagna})${indu.occupants.length ? `, occupied by ${indu.occupants.map((o) => `${o.id} (${o.dignity})`).join(', ')}` : ' (unoccupied — read via its lord ' + SIGNS[indu.signIdx].lord + ')'}.`,
+            },
+            {
+              title: 'Classical Text Rating vs Realistic Digit Scale',
+              detail: `${classicalTier} — Indu Lagna (${indu.signName} H${indu.houseFromLagna}) holds ${indu.occupants.length} planet(s)${indu.occupants.length ? ` (${indu.occupants.map((o) => `${o.id} ${o.degInSign.toFixed(1)}°`).join(', ')})` : ''}; 2nd lord ${l2} (H${p2Obj.house}) & 11th lord ${l11} (H${p11Obj.house}) are ${twoElevenLinked ? 'directly linked (conjunction/opposition)' : 'not in direct same-sign/opposition lock'}. ${wealthCaveats.length > 0 ? `Classical caveats: ${wealthCaveats.join(', ')}. ` : ''}Traditional slokas praise multi-planet Indu clusters poetically ("kingly wealth"), which does not map to a literal base-10 digit formula.`,
             },
             {
               title: 'D2 Hora Earning Style (Self-Built vs Liquid)',
