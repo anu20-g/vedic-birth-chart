@@ -178,7 +178,13 @@ function activeDashaForTime(chart: ChartData, tMs: number): { md: string; ad: st
   return null;
 }
 
-function scoreYearPoint(chart: ChartData, d: Date): YearlyTrendPoint {
+function scoreYearPoint(
+  chart: ChartData,
+  d: Date,
+  induOccCount = 0,
+  twoElevenLinked = false,
+  dhanaBonus = 0
+): YearlyTrendPoint {
   const ayan = computeAyanamsa(d, chart.ayanamsaSystem);
   const satS = Math.floor(norm360(Astro.Ecliptic(Astro.GeoVector(Astro.Body.Saturn, d, true)).elon - ayan) / 30);
   const jupS = Math.floor(norm360(Astro.Ecliptic(Astro.GeoVector(Astro.Body.Jupiter, d, true)).elon - ayan) / 30);
@@ -215,8 +221,15 @@ function scoreYearPoint(chart: ChartData, d: Date): YearlyTrendPoint {
   if ([1, 6, 8].includes(raL)) health -= 5;
   health += w([l1, 'Sun', 'Moon']) - w([l6, l8, l12]) * 0.6;
 
-  // Wealth & Finances
-  let wealth = 58 + planetStrengthBonus(chart, l2) * 0.4 + planetStrengthBonus(chart, l11) * 0.4 + planetStrengthBonus(chart, 'Jupiter') * 0.25;
+  // Wealth & Finances (includes classical Indu Lagna occupancy & 2nd–11th lord linkage)
+  let wealth =
+    58 +
+    planetStrengthBonus(chart, l2) * 0.4 +
+    planetStrengthBonus(chart, l11) * 0.4 +
+    planetStrengthBonus(chart, 'Jupiter') * 0.25 +
+    Math.min(9, induOccCount * 3) +
+    (twoElevenLinked ? 6 : 0) +
+    dhanaBonus;
   if ([2, 5, 9, 11].includes(jupL)) wealth += 12;
   if ([2, 5, 7, 9, 11].includes(jupM)) wealth += 8;
   if ([2, 11].includes(satL)) wealth += 5;
@@ -366,13 +379,6 @@ export function computeLifeOutlook(chart: ChartData): LifeOutlookReport {
   const doshaOrder = Object.entries(elemScores).sort((a, b) => b[1] - a[1]);
   const constitution = `${doshaOrder[0][0]}-${doshaOrder[1][0]} leaning`;
 
-  // Compute 21 yearly points (current year -> +20)
-  const yearlyTrend: YearlyTrendPoint[] = [];
-  for (let y = 0; y <= 20; y++) {
-    const d = new Date(Date.UTC(baseYear + y, now.getUTCMonth(), 15, 0, 0, 0));
-    yearlyTrend.push(scoreYearPoint(chart, d));
-  }
-
   const l1 = houseLord(chart, 1);
   const l2 = houseLord(chart, 2);
   const l3 = houseLord(chart, 3);
@@ -385,6 +391,29 @@ export function computeLifeOutlook(chart: ChartData): LifeOutlookReport {
   const l10 = houseLord(chart, 10);
   const l11 = houseLord(chart, 11);
   const l12 = houseLord(chart, 12);
+
+  // Classical 2nd–11th lord linkage & yoga bonus (applied uniformly to all charts)
+  const p2Obj = chart.planets.find((p) => p.id === l2)!;
+  const p11Obj = chart.planets.find((p) => p.id === l11)!;
+  const twoElevenLinked = p2Obj.signIdx === p11Obj.signIdx || Math.abs(p2Obj.house - p11Obj.house) === 6;
+  const dhanaBonus = Math.min(5, Math.floor(dhanaYogas.length / 2));
+
+  // Mental Resilience & Core Endurance Index (separate from acute stress/Sade Sati friction)
+  const resilienceIdx = clamp(
+    60 +
+      planetStrengthBonus(chart, 'Sun') * 0.55 +
+      planetStrengthBonus(chart, 'Mars') * 0.4 +
+      planetStrengthBonus(chart, 'Jupiter') * 0.45 +
+      planetStrengthBonus(chart, l1) * 0.4 +
+      planetStrengthBonus(chart, 'Saturn') * 0.25
+  );
+
+  // Compute 21 yearly points (current year -> +20)
+  const yearlyTrend: YearlyTrendPoint[] = [];
+  for (let y = 0; y <= 20; y++) {
+    const d = new Date(Date.UTC(baseYear + y, now.getUTCMonth(), 15, 0, 0, 0));
+    yearlyTrend.push(scoreYearPoint(chart, d, indu.occupants.length, twoElevenLinked, dhanaBonus));
+  }
 
   // Career job vs business ratio (computed from real 6th vs 7th/10th/11th lord dignities)
   const serviceIdx = clamp(55 + planetStrengthBonus(chart, l6) * 0.9 + planetStrengthBonus(chart, 'Saturn') * 0.4 + planetStrengthBonus(chart, 'Sun') * 0.3);
@@ -448,15 +477,10 @@ export function computeLifeOutlook(chart: ChartData): LifeOutlookReport {
 
     // Horizon-scaled compounding adjustment for indicative Wealth Capacity
     const horizonBoost = yrs >= 20 ? 7 : yrs >= 15 ? 5 : yrs >= 10 ? 3 : yrs >= 5 ? 1 : -3;
-    const induBonus = indu.occupants.length > 0 ? Math.min(6, indu.occupants.length * 3) : 0;
-    const yogaBonus = Math.min(8, dhanaYogas.length * 2);
-    const wealthCapacityIdx = clamp(wScore * 0.72 + Math.max(serviceIdx, bizIdx) * 0.14 + horizonBoost + induBonus + yogaBonus + 5);
+    const wealthCapacityIdx = clamp(wScore * 0.8 + Math.max(serviceIdx, bizIdx) * 0.14 + horizonBoost + 6);
     const wBand = wealthCapacityBand(wealthCapacityIdx);
 
     // Separate Classical Text Rating (Indu Lagna occupants, 2-11 link, and caveats)
-    const p2Obj = chart.planets.find((p) => p.id === l2)!;
-    const p11Obj = chart.planets.find((p) => p.id === l11)!;
-    const twoElevenLinked = p2Obj.signIdx === p11Obj.signIdx || Math.abs(p2Obj.house - p11Obj.house) === 6;
     const classicalTier =
       indu.occupants.length >= 3 && twoElevenLinked ? 'Rare Stellium + 2–11 Lock (Very High)'
       : indu.occupants.length >= 2 || (indu.occupants.length >= 1 && twoElevenLinked) ? 'Strong Dhana Cluster'
@@ -500,21 +524,23 @@ export function computeLifeOutlook(chart: ChartData): LifeOutlookReport {
         'health',
         'Health & Vitality',
         hScore,
-        [`Lagna Lord: ${l1}`, `Moon: ${SIGNS[moonSignIdx].name}`, sadeYears.length ? `Sade Sati (${sadeYears.length} yr)` : 'No Sade Sati peak'],
-        `Driven by Lagna lord ${l1}, Sun/Moon natal strength, and Saturn’s house transit relative to ${SIGNS[moonSignIdx].name} Moon across ${baseYear}–${baseYear + yrs}.`,
-        hScore >= 68
-          ? 'Strong energy reserves and smooth recovery rhythm overall across this window.'
-          : hScore >= 48
-            ? 'Mixed energy phases — normal stamina when sleep, diet, and exercise stay consistent.'
-            : 'Higher physical/stress load in parts of this window — avoid burning out during Sade Sati/8th-house Saturn.',
-        'Lock in consistent sleep, yearly bloodwork, daily walking/strength training, and stress decompression before demanding quarters.',
+        [`Lagna Lord: ${l1}`, `Mental Grit: ${resilienceIdx}/100`, sadeYears.length ? `Sade Sati (${sadeYears.length} yr)` : 'No Sade Sati peak'],
+        `Separates real stress/health load (Moon in ${SIGNS[moonSignIdx].name} H${moon.house}${sadeYears.length ? ', Sade Sati' : ''}, H6/H8/H12) from core stamina & mental resilience (Sun, Mars, Jupiter & Lagna lord ${l1}).`,
+        resilienceIdx >= 70
+          ? (hScore >= 68
+              ? `Real pressure phases still occur, yet strong core vitality and mental grit (${resilienceIdx}/100) let you recover steadily and push through setbacks.`
+              : `Expect genuine physical or stress hurdles during tough cycles — yet high mental resilience (${resilienceIdx}/100) gives you the strength to endure, adapt, and pass through them cleanly.`)
+          : hScore >= 68
+            ? 'Steady energy reserves and smooth recovery rhythm overall across this window.'
+            : 'Higher physical/stress load in parts of this window — pace workload carefully, prioritize medical follow-up, and avoid running purely on willpower.',
+        'Treat sleep, medical checkups, blood pressure/stress tracking, and regular movement as non-negotiable engineering maintenance — grit works best when the body is supported.',
         {
-          headlineBadge: `Constitution: ${constitution} · Stamina Chart (D27): ${d27.ascSignName}`,
+          headlineBadge: `Mental Grit: ${resilienceIdx}/100 · ${constitution} · D27: ${d27.ascSignName}`,
           subMetrics: [
+            { label: 'Mental Grit / Endurance', value: `${resilienceIdx} / 100` },
             { label: 'Lagna Lord', value: `${l1} (${chart.planets.find((p) => p.id === l1)!.dignity})` },
             { label: '6th (Acute) Lord', value: `${l6} in H${chart.planets.find((p) => p.id === l6)!.house}` },
             { label: '8th (Chronic) Lord', value: `${l8} in H${chart.planets.find((p) => p.id === l8)!.house}` },
-            { label: '12th (Sleep) Lord', value: `${l12} in H${chart.planets.find((p) => p.id === l12)!.house}` },
             { label: 'Sun / Mars Vitality', value: `${sun.signAbbr} (${sun.dignity}) · ${mars.signAbbr}` },
             { label: 'Sade Sati Load', value: sadeYears.length ? `${sadeYears.length} yrs (${sadeYears[0]}–${sadeYears[sadeYears.length - 1]})` : 'Clear' },
           ],
@@ -528,6 +554,10 @@ export function computeLifeOutlook(chart: ChartData): LifeOutlookReport {
           ],
           deepPoints: [
             {
+              title: 'Stress Load vs Mental Resilience',
+              detail: `Friction/stress load comes from ${moon.dignity === 'Debilitated' ? `debilitated Moon in H${moon.house} (${moon.signName}) absorbing heavy emotional pressure` : `Moon in ${moon.signName} (H${moon.house})`}${sadeYears.length ? ` plus Sade Sati across ${sadeYears[0]}–${sadeYears[sadeYears.length - 1]}` : ''}. Meanwhile, Sun (${sun.signName}, ${sun.dignity}), Mars (${mars.signName}), Jupiter (${jup.signName}), and Lagna lord ${l1} generate a ${resilienceIdx}/100 endurance score — meaning difficult chapters test you sharply, yet you possess real psychological toughness to survive pressure and rebuild.`,
+            },
+            {
               title: 'Primary Anatomical Areas to Monitor',
               detail: `Lagna (${SIGNS[lagnaSignIdx].name}) points to ${SIGN_ANATOMY[lagnaSignIdx]}. 6th house (${SIGNS[h6SignIdx].name}) flags ${SIGN_ANATOMY[h6SignIdx]}. 8th house (${SIGNS[h8SignIdx].name}) suggests extra preventive attention to ${SIGN_ANATOMY[h8SignIdx]}.`,
             },
@@ -537,11 +567,11 @@ export function computeLifeOutlook(chart: ChartData): LifeOutlookReport {
             },
             {
               title: 'Protective Factor (Jupiter & Sun)',
-              detail: `Jupiter sits in H${jup.house} (${jup.signName}, ${jup.dignity}) and lights up favorable recovery years (${guruBest.slice(0, 4).join(', ') || 'steady background'}). Sun in ${sun.signName} (${sun.dignity}) anchors baseline heart/bone vitality.`,
+              detail: `Jupiter sits in H${jup.house} (${jup.signName}, ${jup.dignity}) and lights up favorable recovery years (${guruBest.slice(0, 4).join(', ') || 'steady background'}). Sun in ${sun.signName} (${sun.dignity}) anchors baseline cardiovascular and skeletal vitality.`,
             },
             {
               title: `Action Protocol (${yrs}-Year Window)`,
-              detail: 'Schedule annual CBC/lipid/vitamin-D/HbA1c/thyroid bloodwork; build strength + Zone-2 cardio 4x/week; avoid ignoring persistent fatigue during your watch years listed above.',
+              detail: 'Schedule annual CBC/lipid/vitamin-D/HbA1c/thyroid/BP checks; combine strength + Zone-2 cardio 4x/week; never ignore recurring anxiety or fatigue — mental toughness means fixing the physical system early, not hiding strain.',
             },
           ],
           disclaimer: 'Astrological health patterns highlight constitutional tendencies and stress windows only — always rely on qualified medical diagnostics and professionals.',
