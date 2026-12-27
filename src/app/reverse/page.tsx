@@ -1,14 +1,28 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { useChart } from '@/components/ChartContext';
 import { PageMotion } from '@/components/PageMotion';
 import { ScienceNote } from '@/components/ScienceNote';
 import { SIGNS } from '@/lib/astro';
-import { reverseGeocode } from '@/lib/locations';
 import {
+  formatOffsetMinutes,
+  getUtcOffsetMinutesForLocal,
+  parseOffsetString,
+  PlaceResult,
+  resolveTimezoneForCoords,
+  reverseGeocode,
+  searchPlaces,
+} from '@/lib/locations';
+import {
+  FixedLocation,
+  mergeConstraints,
+  OcrWordBox,
   parseChartOcrText,
+  parseSpatialWords,
+  preprocessChartImage,
+  PreprocessedImages,
   ReverseCandidate,
   solveBirthFromChart,
   TargetPlanetConstraint,
@@ -18,77 +32,182 @@ const DEFAULT_CONSTRAINTS: TargetPlanetConstraint[] = [
   'Asc', 'Sun', 'Moon', 'Mars', 'Mercury', 'Jupiter', 'Venus', 'Saturn', 'Rahu', 'Ketu',
 ].map((id) => ({ id: id as TargetPlanetConstraint['id'], signIdx: null, degInSign: null }));
 
-const TIMEZONE_OPTIONS = [
-  { label: 'India / Sri Lanka (IST +05:30)', value: '330' },
-  { label: 'Nepal (+05:45)', value: '345' },
-  { label: 'Bangladesh (+06:00)', value: '360' },
-  { label: 'UAE / Gulf (+04:00)', value: '240' },
-  { label: 'UK / UTC (+00:00)', value: '0' },
-  { label: 'Central Europe (+01:00)', value: '60' },
-  { label: 'Singapore (+08:00)', value: '480' },
-  { label: 'Japan (+09:00)', value: '540' },
-  { label: 'Australia East (+10:00)', value: '600' },
-  { label: 'US Eastern (-05:00)', value: '-300' },
-  { label: 'US Central (-06:00)', value: '-360' },
-  { label: 'US Pacific (-08:00)', value: '-480' },
-  { label: 'Search Entire Globe (no timezone)', value: 'global' },
-];
+function collectWordsFromPage(data: { blocks?: Array<{ paragraphs?: Array<{ lines?: Array<{ words?: OcrWordBox[] }> }> }> | null }): OcrWordBox[] {
+  const words: OcrWordBox[] = [];
+  if (!data?.blocks) return words;
+  for (const b of data.blocks) {
+    for (const p of b.paragraphs ?? []) {
+      for (const l of p.lines ?? []) {
+        for (const w of l.words ?? []) words.push(w);
+      }
+    }
+  }
+  return words;
+}
 
 export default function ReverseLookupPage() {
   const router = useRouter();
   const { setInput, saveCurrentChart, input } = useChart();
 
+  // Required Fixed Location Constant (user MUST enter before solving)
+  const [locQuery, setLocQuery] = useState('');
+  const [locResults, setLocResults] = useState<PlaceResult[]>([]);
+  const [locOpen, setLocOpen] = useState(false);
+  const [locSearching, setLocSearching] = useState(false);
+  const [fixedLocation, setFixedLocation] = useState<FixedLocation | null>(null);
+  const [manualLat, setManualLat] = useState('');
+  const [manualLon, setManualLon] = useState('');
+  const [manualOffset, setManualOffset] = useState('+05:30');
+  const [gpsStatus, setGpsStatus] = useState<string | null>(null);
+  const wrapRef = useRef<HTMLDivElement>(null);
+  const timerRef = useRef<number | null>(null);
+
+  // Image + Multi-pass OCR
   const [imgUrl, setImgUrl] = useState<string | null>(null);
+  const [preprocessed, setPreprocessed] = useState<PreprocessedImages | null>(null);
+  const [previewMode, setPreviewMode] = useState<'original' | 'enhanced' | 'binary'>('original');
   const [ocrText, setOcrText] = useState('');
   const [ocrStatus, setOcrStatus] = useState<string | null>(null);
   const [scanning, setScanning] = useState(false);
 
+  // Constraints & Search
   const [constraints, setConstraints] = useState<TargetPlanetConstraint[]>(DEFAULT_CONSTRAINTS);
   const [startYear, setStartYear] = useState(1975);
   const [endYear, setEndYear] = useState(2026);
   const [ayanamsa, setAyanamsa] = useState(input.ayanamsaSystem || 'lahiri');
-  const [tzChoice, setTzChoice] = useState('330');
-
   const [solving, setSolving] = useState(false);
   const [results, setResults] = useState<ReverseCandidate[] | null>(null);
-  const [resolvedNames, setResolvedNames] = useState<Record<number, string>>({});
   const [statusMsg, setStatusMsg] = useState<string | null>(null);
 
-  const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+  useEffect(() => {
+    const onDoc = (e: MouseEvent) => {
+      if (wrapRef.current && !wrapRef.current.contains(e.target as Node)) setLocOpen(false);
+    };
+    document.addEventListener('mousedown', onDoc);
+    return () => document.removeEventListener('mousedown', onDoc);
+  }, []);
+
+  const handleLocSearch = (val: string) => {
+    setLocQuery(val);
+    if (timerRef.current) window.clearTimeout(timerRef.current);
+    if (val.trim().length < 2) {
+      setLocResults([]);
+      setLocOpen(false);
+      return;
+    }
+    setLocSearching(true);
+    timerRef.current = window.setTimeout(async () => {
+      const list = await searchPlaces(val);
+      setLocResults(list);
+      setLocOpen(list.length > 0);
+      setLocSearching(false);
+    }, 300);
+  };
+
+  const lockPlace = async (name: string, lat: number, lon: number, countryCode?: string, knownTz?: string) => {
+    const tz = knownTz || (await resolveTimezoneForCoords(lat, lon, countryCode));
+    const midDate = `${Math.round((startYear + endYear) / 2)}-01-15`;
+    const offsetMinutes = getUtcOffsetMinutesForLocal(midDate, '12:00:00', tz);
+    setLocQuery(name);
+    setManualLat(lat.toFixed(6));
+    setManualLon(lon.toFixed(6));
+    setManualOffset(formatOffsetMinutes(offsetMinutes));
+    setFixedLocation({ name, lat, lon, tz, offsetMinutes });
+    setLocOpen(false);
+    setStatusMsg(null);
+  };
+
+  const handleUseGps = () => {
+    if (!navigator.geolocation) { setGpsStatus('GPS unavailable in this browser.'); return; }
+    setGpsStatus('Acquiring GPS…');
+    navigator.geolocation.getCurrentPosition(
+      async (pos) => {
+        const res = await reverseGeocode(pos.coords.latitude, pos.coords.longitude);
+        await lockPlace(res.name, res.lat, res.lon, undefined, res.tz);
+        setGpsStatus(`Locked (±${Math.round(pos.coords.accuracy)} m)`);
+      },
+      (err) => setGpsStatus(err.message || 'Location denied.'),
+      { enableHighAccuracy: true, timeout: 12000, maximumAge: 0 }
+    );
+  };
+
+  const handleApplyManualCoords = () => {
+    const lat = Number(manualLat);
+    const lon = Number(manualLon);
+    const offMin = parseOffsetString(manualOffset);
+    if (!Number.isFinite(lat) || lat < -80 || lat > 80 || !Number.isFinite(lon) || lon < -180 || lon > 180 || offMin === null) {
+      setStatusMsg('Enter valid Latitude (−80..80), Longitude (−180..180), and UTC offset (e.g. +05:30).');
+      return;
+    }
+    const label = locQuery.trim() || `${lat.toFixed(4)}°, ${lon.toFixed(4)}°`;
+    setFixedLocation({ name: label, lat, lon, tz: `UTC${formatOffsetMinutes(offMin)}`, offsetMinutes: offMin });
+    setStatusMsg(null);
+  };
+
+  const handleFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
     if (imgUrl) URL.revokeObjectURL(imgUrl);
-    setImgUrl(URL.createObjectURL(file));
+    const url = URL.createObjectURL(file);
+    setImgUrl(url);
+    setPreprocessed(null);
+    setPreviewMode('original');
     setOcrText('');
-    setOcrStatus('Image loaded. Click "Scan Image with OCR" to extract signs & degrees automatically, or enter them manually below.');
+    setOcrStatus('Image loaded. Click "Enhanced Multi-Pass OCR" to preprocess & extract signs/degrees.');
   };
 
   const handleRunOcr = async () => {
     if (!imgUrl) return;
     setScanning(true);
-    setOcrStatus('Loading OCR engine locally in your browser (first run downloads English traineddata)…');
+    setOcrStatus('Stage 1/3: Upscaling, auto-inverting dark mode & Otsu thresholding image…');
+    let worker: Awaited<ReturnType<(typeof import('tesseract.js'))['createWorker']>> | null = null;
     try {
+      const prep = await preprocessChartImage(imgUrl);
+      setPreprocessed(prep);
+
+      setOcrStatus(
+        `Stage 2/3: Running Table Block OCR (${prep.wasInverted ? 'dark chart auto-inverted · ' : ''}${prep.width}×${prep.height}px)…`
+      );
       const Tesseract = await import('tesseract.js');
-      const res = await Tesseract.recognize(imgUrl, 'eng', {
-        logger: (m) => {
-          if (m.status === 'recognizing text') {
-            setOcrStatus(`Reading chart image… ${Math.round((m.progress || 0) * 100)}%`);
-          }
-        },
-      });
-      const text = res.data?.text || '';
-      setOcrText(text);
-      const parsed = parseChartOcrText(text);
-      const foundCount = parsed.filter((c) => c.signIdx !== null).length;
-      setConstraints(parsed);
+      worker = await Tesseract.createWorker('eng');
+
+      // Pass 1: High-contrast enhanced grayscale (best for planetary tables & PDF exports)
+      await worker.setParameters({ tessedit_pageseg_mode: Tesseract.PSM.SINGLE_BLOCK });
+      const res1 = await worker.recognize(prep.enhancedDataUrl, {}, { text: true, blocks: true });
+      const text1 = res1.data?.text || '';
+      const words1 = collectWordsFromPage(res1.data);
+
+      // Pass 2: Otsu binarized black/white + SPARSE_TEXT (best for North/South diamond/box Kundlis)
+      setOcrStatus('Stage 3/3: Running Sparse Kundli Grid OCR + spatial sign-number matching…');
+      await worker.setParameters({ tessedit_pageseg_mode: Tesseract.PSM.SPARSE_TEXT });
+      const res2 = await worker.recognize(prep.binaryDataUrl, {}, { text: true, blocks: true });
+      const text2 = res2.data?.text || '';
+      const words2 = collectWordsFromPage(res2.data);
+
+      const tParsed1 = parseChartOcrText(text1);
+      const tParsed2 = parseChartOcrText(text2);
+      const sParsed1 = parseSpatialWords(words1);
+      const sParsed2 = parseSpatialWords(words2);
+
+      const merged = mergeConstraints(tParsed1, tParsed2, sParsed1, sParsed2);
+      setConstraints(merged);
+      setOcrText(`=== PASS 1 (ENHANCED TABLE) ===\n${text1}\n\n=== PASS 2 (BINARY SPARSE GRID) ===\n${text2}`);
+
+      const foundCount = merged.filter((c) => c.signIdx !== null).length;
+      const degCount = merged.filter((c) => c.degInSign !== null).length;
+      const fromSpatial = merged.filter((c, i) => c.signIdx !== null && tParsed1[i].signIdx === null && tParsed2[i].signIdx === null).length;
+
       setOcrStatus(
         foundCount > 0
-          ? `Extracted ${foundCount} placement(s). Please visually verify every row against the picture before solving!`
-          : 'Text was read, but no clear planet+sign rows were matched (common on diagonal diamond Kundli images). Use the raw text below and set each sign manually.'
+          ? `Extracted ${foundCount}/10 bodies (${degCount} with exact degrees${fromSpatial > 0 ? `, ${fromSpatial} via spatial chart layout` : ''}). Verify every row against the picture before solving.`
+          : 'No clear planet/sign pairs matched. Inspect the raw OCR text or switch to Enhanced/Binary preview to check contrast, then set signs manually.'
       );
     } catch (err) {
       setOcrStatus(`OCR failed: ${err instanceof Error ? err.message : 'Unable to read image.'}`);
     } finally {
+      if (worker) {
+        try { await worker.terminate(); } catch { /* ignore */ }
+      }
       setScanning(false);
     }
   };
@@ -98,59 +217,44 @@ export default function ReverseLookupPage() {
   };
 
   const handleSolve = () => {
+    if (!fixedLocation) {
+      setStatusMsg('Birth location is REQUIRED as a fixed constant. Search & select a city/place (or apply Lat/Lon) in Step 1 first.');
+      return;
+    }
     const activeCount = constraints.filter((c) => c.id !== 'Asc' && c.signIdx !== null).length;
     if (activeCount < 2) {
-      setStatusMsg('Enter at least 2 planet signs (ideally Saturn, Jupiter, Sun, Moon, plus Ascendant) to uniquely recover date/time.');
+      setStatusMsg('Enter at least 2 planet signs (ideally Saturn, Jupiter, Sun, Moon, plus Ascendant) to recover exact DOB & time.');
       return;
     }
     setStatusMsg(null);
     setSolving(true);
-    setResolvedNames({});
-    // Allow paint before synchronous ephemeris scan
     window.setTimeout(() => {
-      const offMin = tzChoice === 'global' ? null : Number(tzChoice);
       const solved = solveBirthFromChart({
         constraints,
         startYear: Math.max(1900, Math.min(startYear, endYear)),
         endYear: Math.min(2050, Math.max(startYear, endYear)),
         ayanamsaSystem: ayanamsa,
-        offsetMinutes: offMin,
+        fixedLocation,
       });
       setResults(solved);
       setSolving(false);
       if (solved.length === 0) {
-        setStatusMsg('No exact ephemeris date matched those placements in the selected year range. Widen the years or double-check sign/degree entries.');
+        setStatusMsg('No ephemeris date matched those placements in the selected year range. Widen the years or double-check sign/degree entries.');
       }
     }, 40);
   };
 
-  const handleGeocodeResult = async (idx: number, cand: ReverseCandidate) => {
-    if (cand.lat === null || cand.lon === null) return;
-    setResolvedNames((m) => ({ ...m, [idx]: 'Looking up exact town/city…' }));
-    const geo = await reverseGeocode(cand.lat, cand.lon);
-    setResolvedNames((m) => ({ ...m, [idx]: `${geo.name} (${geo.tz})` }));
-  };
-
-  const handleLoadAndSave = (cand: ReverseCandidate, idx: number) => {
-    const placeName = resolvedNames[idx]?.includes('(')
-      ? resolvedNames[idx].split('(')[0].trim()
-      : cand.locationLabel;
-    const tzMap: Record<number, string> = {
-      330: 'Asia/Kolkata', 345: 'Asia/Kathmandu', 360: 'Asia/Dhaka',
-      240: 'Asia/Dubai', 0: 'UTC', 60: 'Europe/Berlin', 480: 'Asia/Singapore',
-      540: 'Asia/Tokyo', 600: 'Australia/Sydney', '-300': 'America/New_York',
-      '-360': 'America/Chicago', '-480': 'America/Los_Angeles',
-    };
+  const handleLoadAndSave = (cand: ReverseCandidate) => {
     const nextInput = {
       ...input,
       name: `Recovered ${cand.dob}`,
       dob: cand.dob,
       tob: cand.tob,
-      lat: cand.lat ?? 28.6139,
-      lon: cand.lon ?? 77.209,
+      lat: cand.lat,
+      lon: cand.lon,
       utcOffset: cand.utcOffset,
-      tz: tzMap[cand.offsetMinutes] ?? 'UTC',
-      place: placeName,
+      tz: cand.tz,
+      place: cand.locationLabel,
       ayanamsaSystem: ayanamsa,
     };
     setInput(nextInput);
@@ -158,26 +262,121 @@ export default function ReverseLookupPage() {
     router.push('/');
   };
 
+  const activePreviewUrl =
+    previewMode === 'enhanced' && preprocessed ? preprocessed.enhancedDataUrl
+    : previewMode === 'binary' && preprocessed ? preprocessed.binaryDataUrl
+    : imgUrl;
+
   return (
     <PageMotion>
       <div className="pb-5 border-b border-ink">
         <p className="text-[10px] font-mono uppercase tracking-[0.14em] text-vermilion font-bold">
-          Inverse Ephemeris Solver · Real Client-Side OCR + VSOP87 Math
+          Inverse Ephemeris Solver · Fixed Birthplace + Multi-Pass Enhanced OCR
         </p>
         <h1 className="font-serif text-3xl sm:text-4xl font-semibold text-ink mt-1">
-          Recover Exact Date, Time &amp; Location From a Chart Picture
+          Recover Exact Date &amp; Time From a Chart Picture
         </h1>
         <p className="text-xs text-umber mt-1 max-w-3xl leading-relaxed">
-          Upload a screenshot or photo of a Vedic birth chart (or planetary table). Browser OCR reads visible planet signs and degrees right on your device (no server uploads). Verify each row beside your photo, then let the real VSOP87/ELP2000 astronomical solver pinpoint the matching birth date, UTC/local time, and geographic coordinate band.
+          Enter the person’s <strong>birth location as a required constant</strong> (locks the horizon equations to exact coordinates), upload the chart photo for <strong>auto-inverted, Otsu-enhanced dual-pass OCR + spatial Kundli layout reading</strong>, verify the signs/degrees, and solve exact DOB and local birth time down to ±2 minutes.
         </p>
       </div>
 
-      {/* Upload + OCR Preview */}
+      {/* STEP 1: REQUIRED FIXED BIRTH LOCATION CONSTANT */}
+      <section className="mt-6 bg-paper border border-ink p-4 sm:p-5 space-y-3">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <p className="text-[10px] font-mono uppercase tracking-[0.14em] text-vermilion font-bold">
+              Step 1 · Required Constant — Exact Birth Location
+            </p>
+            <p className="text-xs text-umber mt-0.5">
+              Mandatory so the solver pins the exact eastern horizon (Ascendant) without location guesswork.
+            </p>
+          </div>
+          <span className={`font-mono text-[10px] uppercase font-bold px-2 py-1 border ${fixedLocation ? 'border-teal bg-tealSoft text-teal' : 'border-vermilion bg-vermilionSoft text-vermilion'}`}>
+            {fixedLocation ? '✓ Location Locked' : 'Required — Not Set'}
+          </span>
+        </div>
+
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-3 items-start">
+          <div ref={wrapRef} className="relative lg:col-span-6">
+            <div className="flex items-center justify-between mb-1">
+              <label className="text-[10px] font-mono uppercase text-stone font-semibold">Search City / Town / Hospital *</label>
+              <div className="flex gap-3 text-[10px] font-mono">
+                <button
+                  type="button"
+                  onClick={() => void lockPlace(input.place, input.lat, input.lon, undefined, input.tz)}
+                  className="text-brass hover:underline font-semibold"
+                >
+                  Use Active ({input.place.split(',')[0]})
+                </button>
+                <button type="button" onClick={handleUseGps} className="text-teal hover:underline font-semibold">
+                  Use GPS
+                </button>
+              </div>
+            </div>
+            <input
+              type="text"
+              required
+              className="almanac-input"
+              value={locQuery}
+              placeholder="Required: search exact birth city, town, or village…"
+              onChange={(e) => handleLocSearch(e.target.value)}
+            />
+            {locSearching && <p className="text-[10px] font-mono text-stone mt-1">Searching OpenStreetMap…</p>}
+            {gpsStatus && !locSearching && <p className="text-[10px] font-mono text-teal mt-1">{gpsStatus}</p>}
+            {locOpen && locResults.length > 0 && (
+              <div className="absolute left-0 right-0 top-full mt-1 bg-card border border-ink z-50 max-h-60 overflow-y-auto">
+                {locResults.map((r, i) => (
+                  <button
+                    key={`${r.name}-${i}`}
+                    type="button"
+                    onClick={() => void lockPlace(r.name, r.lat, r.lon, r.countryCode, r.tz)}
+                    className="w-full text-left px-3 py-2 border-b border-rule last:border-b-0 hover:bg-paperDeep text-xs"
+                  >
+                    <div className="font-medium text-ink">{r.name}</div>
+                    <div className="font-mono text-[10px] text-stone">{r.lat.toFixed(6)}, {r.lon.toFixed(6)}</div>
+                  </button>
+                ))}
+              </div>
+            )}
+          </div>
+
+          <div className="lg:col-span-6 grid grid-cols-3 sm:grid-cols-4 gap-2 items-end">
+            <div>
+              <label className="block text-[10px] font-mono uppercase text-stone mb-1">Lat</label>
+              <input type="number" step="0.0001" className="almanac-input py-1.5 text-xs font-mono" value={manualLat} placeholder="28.6139" onChange={(e) => setManualLat(e.target.value)} />
+            </div>
+            <div>
+              <label className="block text-[10px] font-mono uppercase text-stone mb-1">Lon</label>
+              <input type="number" step="0.0001" className="almanac-input py-1.5 text-xs font-mono" value={manualLon} placeholder="77.2090" onChange={(e) => setManualLon(e.target.value)} />
+            </div>
+            <div>
+              <label className="block text-[10px] font-mono uppercase text-stone mb-1">UTC Off</label>
+              <input type="text" className="almanac-input py-1.5 text-xs font-mono" value={manualOffset} placeholder="+05:30" onChange={(e) => setManualOffset(e.target.value)} />
+            </div>
+            <button
+              type="button"
+              onClick={handleApplyManualCoords}
+              className="col-span-3 sm:col-span-1 border border-ink bg-card px-2 py-2 text-[10px] font-mono uppercase font-semibold hover:bg-ink hover:text-parchment transition-colors"
+            >
+              Lock Coords
+            </button>
+          </div>
+        </div>
+
+        {fixedLocation && (
+          <p className="font-mono text-[11px] text-teal tabular-nums">
+            Constant Locked: <strong>{fixedLocation.name}</strong> · {fixedLocation.lat.toFixed(6)}°, {fixedLocation.lon.toFixed(6)}° · {fixedLocation.tz} (UTC{formatOffsetMinutes(fixedLocation.offsetMinutes)})
+          </p>
+        )}
+      </section>
+
+      {/* STEP 2 & STEP 3 */}
       <section className="grid grid-cols-1 lg:grid-cols-12 gap-6 mt-6">
         <div className="lg:col-span-5 space-y-4">
           <div className="bg-paper border border-ink p-4 space-y-3">
             <label className="block text-[10px] font-mono uppercase tracking-[0.12em] text-stone font-bold">
-              Step 1 · Upload Chart Picture (PNG / JPG / WEBP)
+              Step 2 · Upload Chart Photo &amp; Enhanced OCR
             </label>
             <input
               type="file"
@@ -187,9 +386,27 @@ export default function ReverseLookupPage() {
             />
             {imgUrl && (
               <>
+                {preprocessed && (
+                  <div className="flex border border-ink text-[10px] font-mono font-semibold">
+                    {([
+                      ['original', 'Original'],
+                      ['enhanced', 'Enhanced Gray'],
+                      ['binary', 'Binary B/W'],
+                    ] as const).map(([m, label]) => (
+                      <button
+                        key={m}
+                        type="button"
+                        onClick={() => setPreviewMode(m)}
+                        className={`flex-1 py-1 ${previewMode === m ? 'bg-ink text-parchment' : 'text-umber hover:bg-paperDeep'}`}
+                      >
+                        {label}
+                      </button>
+                    ))}
+                  </div>
+                )}
                 <div className="border border-rule bg-card p-2 max-h-96 overflow-auto">
                   {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <img src={imgUrl} alt="Uploaded birth chart" className="w-full h-auto block" />
+                  <img src={activePreviewUrl || imgUrl} alt="Chart preview" className="w-full h-auto block" />
                 </div>
                 <button
                   type="button"
@@ -197,7 +414,7 @@ export default function ReverseLookupPage() {
                   onClick={handleRunOcr}
                   className="w-full bg-teal text-parchment py-2 text-xs font-mono uppercase tracking-wider font-semibold hover:bg-ink transition-colors disabled:opacity-50"
                 >
-                  {scanning ? 'Scanning Image…' : 'Scan Image with OCR'}
+                  {scanning ? 'Running Dual-Pass OCR…' : 'Enhanced Multi-Pass OCR Scan'}
                 </button>
               </>
             )}
@@ -207,20 +424,20 @@ export default function ReverseLookupPage() {
           {ocrText && (
             <details className="border border-rule bg-card p-3">
               <summary className="text-[11px] font-mono uppercase text-stone cursor-pointer font-semibold">
-                View Raw Extracted OCR Text
+                View Raw Dual-Pass OCR Output
               </summary>
-              <pre className="text-[10px] font-mono text-umber mt-2 whitespace-pre-wrap max-h-48 overflow-auto">
+              <pre className="text-[10px] font-mono text-umber mt-2 whitespace-pre-wrap max-h-56 overflow-auto">
                 {ocrText}
               </pre>
             </details>
           )}
         </div>
 
-        {/* Step 2: Verify Placements + Search Params */}
+        {/* Step 3: Verify Placements + Year Range */}
         <div className="lg:col-span-7 space-y-4">
           <div className="bg-card border border-rule p-4 sm:p-5 space-y-4">
             <div className="flex flex-wrap items-baseline justify-between gap-2 pb-2 border-b border-rule">
-              <h2 className="font-serif text-2xl font-semibold text-ink">Step 2 · Verify Signs &amp; Degrees</h2>
+              <h2 className="font-serif text-2xl font-semibold text-ink">Step 3 · Verify Signs &amp; Degrees</h2>
               <button
                 type="button"
                 onClick={() => setConstraints(DEFAULT_CONSTRAINTS.map((c) => ({ ...c })))}
@@ -281,8 +498,7 @@ export default function ReverseLookupPage() {
               </table>
             </div>
 
-            {/* Search Controls */}
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 pt-2">
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-2">
               <div>
                 <label className="block text-[10px] font-mono uppercase text-stone mb-1">Start Year</label>
                 <input type="number" className="almanac-input font-mono text-xs" value={startYear} min={1900} max={2040} onChange={(e) => setStartYear(Number(e.target.value))} />
@@ -301,35 +517,31 @@ export default function ReverseLookupPage() {
                   <option value="tropical">Tropical</option>
                 </select>
               </div>
-              <div>
-                <label className="block text-[10px] font-mono uppercase text-stone mb-1">Timezone / Country Hint</label>
-                <select className="almanac-input text-xs" value={tzChoice} onChange={(e) => setTzChoice(e.target.value)}>
-                  {TIMEZONE_OPTIONS.map((t) => (
-                    <option key={t.value} value={t.value}>{t.label}</option>
-                  ))}
-                </select>
-              </div>
             </div>
 
             {statusMsg && <p className="text-xs font-mono text-vermilion">{statusMsg}</p>}
 
             <button
               type="button"
-              disabled={solving}
+              disabled={solving || !fixedLocation}
               onClick={handleSolve}
-              className="w-full bg-ink text-parchment py-2.5 text-xs font-mono uppercase tracking-widest font-semibold hover:bg-vermilion transition-colors disabled:opacity-50"
+              className="w-full bg-ink text-parchment py-2.5 text-xs font-mono uppercase tracking-widest font-semibold hover:bg-vermilion transition-colors disabled:opacity-45 disabled:cursor-not-allowed"
             >
-              {solving ? 'Solving Real Ephemeris Across Years…' : 'Step 3 · Solve Exact Date, Time & Location'}
+              {!fixedLocation
+                ? 'Lock Birth Location in Step 1 First'
+                : solving
+                  ? 'Solving Ephemeris at Fixed Location…'
+                  : 'Step 4 · Solve Exact Date & Time'}
             </button>
           </div>
         </div>
       </section>
 
-      {/* Solver Results */}
+      {/* Results */}
       {results && results.length > 0 && (
         <section className="mt-10 pt-6 border-t border-ink space-y-4">
           <h2 className="font-serif text-2xl sm:text-3xl font-semibold text-ink">
-            Recovered Candidates ({results.length}) — Ranked by Astronomical Fit
+            Recovered Date &amp; Time Candidates ({results.length})
           </h2>
           <div className="space-y-4">
             {results.map((cand, idx) => (
@@ -343,25 +555,16 @@ export default function ReverseLookupPage() {
                       {cand.dob} · {cand.tob} <span className="text-sm font-mono font-normal text-stone">(UTC{cand.utcOffset})</span>
                     </h3>
                     <p className="font-mono text-xs text-teal mt-0.5">
-                      {resolvedNames[idx] || cand.locationLabel}
+                      {cand.locationLabel} ({cand.lat.toFixed(5)}°, {cand.lon.toFixed(5)}°)
                     </p>
                   </div>
-                  <div className="flex flex-wrap gap-2">
-                    <button
-                      type="button"
-                      onClick={() => handleGeocodeResult(idx, cand)}
-                      className="border border-rule px-3 py-1.5 text-[11px] font-mono hover:border-ink transition-colors"
-                    >
-                      Find Nearest City Name
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => handleLoadAndSave(cand, idx)}
-                      className="bg-ink text-parchment px-3.5 py-1.5 text-[11px] font-mono uppercase tracking-wider font-semibold hover:bg-vermilion transition-colors"
-                    >
-                      Load &amp; Save Chart →
-                    </button>
-                  </div>
+                  <button
+                    type="button"
+                    onClick={() => handleLoadAndSave(cand)}
+                    className="bg-ink text-parchment px-3.5 py-1.5 text-[11px] font-mono uppercase tracking-wider font-semibold hover:bg-vermilion transition-colors"
+                  >
+                    Load &amp; Save Chart →
+                  </button>
                 </div>
 
                 <p className="text-xs text-umber leading-relaxed">{cand.locationNote}</p>
@@ -393,10 +596,10 @@ export default function ReverseLookupPage() {
 
       <div className="mt-8">
         <ScienceNote
-          label="Exact Physical Limits of Chart Inversion"
-          title="Why Degrees + Timezone Determine Unique Coordinates"
-          explanation="Astronomically, Saturn (~29.5 yr), Jupiter (~12 yr), and Rahu (~18.6 yr) narrow the birth date to a few days across decades; Sun pins the day of year, and Moon (~13.2°/day) pins the UTC hour (minutes if exact degrees are given). Because Earth rotates 15°/hour, a single chart’s Ascendant (Lagna) defines a 1D curve of valid (latitude, longitude) points for a given UTC instant — adding the person’s country/timezone collapses that curve to a tight local city band."
-          formula="tan(φ) = −[cos(RAMC)/tan(λ_asc) + sin(RAMC)·cos(ε)] / sin(ε)"
+          label="Why Fixed Location + Dual-Pass OCR Sharpens Accuracy"
+          title="Eliminating Horizon Ambiguity & Image Artifacts"
+          explanation="Because Earth rotates 15° per hour, fixing the exact birthplace (latitude, longitude) turns the Ascendant equation into a direct clock: each degree of Lagna shifts local birth time by roughly ~4 minutes. On the vision side, dark-mode inversion, 2.2× upscaling, percentile contrast stretching, Otsu binarization, dual-pass Tesseract (SINGLE_BLOCK for tables + SPARSE_TEXT for diamond/box charts), and spatial sign-number proximity matching handle screenshots, PDFs, and mobile chart photos far better than raw single-pass OCR."
+          formula="LST = GAST + λ_fixed   |   Asc(t) = atan2(cos RAMC, −[sin RAMC·cos ε + tan φ_fixed·sin ε])"
         />
       </div>
     </PageMotion>

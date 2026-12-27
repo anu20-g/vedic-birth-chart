@@ -15,14 +15,29 @@ export interface TargetPlanetConstraint {
   degInSign: number | null; // 0..29.99 or null if only sign known
 }
 
+export interface FixedLocation {
+  name: string;
+  lat: number;
+  lon: number;
+  tz: string;
+  offsetMinutes: number;
+}
+
+export interface OcrWordBox {
+  text: string;
+  confidence: number;
+  bbox: { x0: number; y0: number; x1: number; y1: number };
+}
+
 export interface ReverseCandidate {
   utcDate: Date;
-  dob: string; // local date under matched offset
-  tob: string; // local time HH:MM:SS under matched offset
+  dob: string; // local date under fixed location offset
+  tob: string; // local time HH:MM:SS under fixed location offset
   utcOffset: string;
   offsetMinutes: number;
-  lat: number | null;
-  lon: number | null;
+  lat: number;
+  lon: number;
+  tz: string;
   locationLabel: string;
   confidence: number; // 0..100
   avgErrorDeg: number;
@@ -33,78 +48,350 @@ export interface ReverseCandidate {
   locationNote: string;
 }
 
+export interface PreprocessedImages {
+  enhancedDataUrl: string;
+  binaryDataUrl: string;
+  wasInverted: boolean;
+  width: number;
+  height: number;
+}
+
+const PLANET_IDS: TargetPlanetConstraint['id'][] = [
+  'Asc', 'Sun', 'Moon', 'Mars', 'Mercury', 'Jupiter', 'Venus', 'Saturn', 'Rahu', 'Ketu',
+];
+
 const PLANET_ALIASES: Array<{ id: TargetPlanetConstraint['id']; re: RegExp }> = [
-  { id: 'Asc', re: /\b(asc(?:endant)?|lagna|lag|as)\b/i },
-  { id: 'Sun', re: /\b(sun|surya|su)\b/i },
-  { id: 'Moon', re: /\b(moon|chandra|mo)\b/i },
-  { id: 'Mars', re: /\b(mars|mangal|ma)\b/i },
-  { id: 'Mercury', re: /\b(mercury|budha?|me)\b/i },
-  { id: 'Jupiter', re: /\b(jupiter|guru|ju|jup)\b/i },
-  { id: 'Venus', re: /\b(venus|shukra|ve|ven)\b/i },
-  { id: 'Saturn', re: /\b(saturn|shani|sa|sat)\b/i },
-  { id: 'Rahu', re: /\b(rahu|ra)\b/i },
-  { id: 'Ketu', re: /\b(ketu|ke)\b/i },
+  { id: 'Asc', re: /\b(asc(?:endant|end)?|lagna|lag|lg|rising|as)\b/i },
+  { id: 'Sun', re: /\b(surya|sun|sur|su|5u)\b/i },
+  { id: 'Moon', re: /\b(chandra|chand|moon|mon|mo|m0|ch)\b/i },
+  { id: 'Mars', re: /\b(mangal|mang|mars|mar|ma)\b/i },
+  { id: 'Mercury', re: /\b(mercury|merc|budha?|bud|mer|me|bu)\b/i },
+  { id: 'Jupiter', re: /\b(jupiter|brihaspati|brih|guru|jup|ju|gu)\b/i },
+  { id: 'Venus', re: /\b(shukra|shuk|venus|ven|ve|sk)\b/i },
+  { id: 'Saturn', re: /\b(shani|shan|saturn|sat|sa|5a|sh)\b/i },
+  { id: 'Rahu', re: /\b(rahu|rah|ra)\b/i },
+  { id: 'Ketu', re: /\b(ketu|ket|ke)\b/i },
 ];
 
 const SIGN_NAME_MAP: Array<{ idx: number; re: RegExp }> = [
-  { idx: 0, re: /\b(aries|mesha?|ar)\b/i },
-  { idx: 1, re: /\b(taurus|vrishabha?|ta)\b/i },
-  { idx: 2, re: /\b(gemini|mithuna?|ge)\b/i },
-  { idx: 3, re: /\b(cancer|karka?|cn|can)\b/i },
+  { idx: 0, re: /\b(aries|mesha?|ari|ar)\b/i },
+  { idx: 1, re: /\b(taurus|vrishabha?|vrish|tau|ta)\b/i },
+  { idx: 2, re: /\b(gemini|mithuna?|gem|ge)\b/i },
+  { idx: 3, re: /\b(cancer|karka?|kark|can|cn)\b/i },
   { idx: 4, re: /\b(leo|simha?|le)\b/i },
-  { idx: 5, re: /\b(virgo|kanya?|vi|vir)\b/i },
-  { idx: 6, re: /\b(libra|tula?|li|lib)\b/i },
-  { idx: 7, re: /\b(scorpio|vrishchika?|sc|sco)\b/i },
-  { idx: 8, re: /\b(sagittarius|dhanu?|sg|sag)\b/i },
-  { idx: 9, re: /\b(capricorn|makara?|cp|cap)\b/i },
-  { idx: 10, re: /\b(aquarius|kumbha?|aq|aqu)\b/i },
-  { idx: 11, re: /\b(pisces|meena?|pi|pis)\b/i },
+  { idx: 5, re: /\b(virgo|kanya?|vir|vi)\b/i },
+  { idx: 6, re: /\b(libra|tula?|lib|li)\b/i },
+  { idx: 7, re: /\b(scorpio|vrishchika?|sco|sc)\b/i },
+  { idx: 8, re: /\b(sagittarius|sagitt|dhanu?|sag|sg)\b/i },
+  { idx: 9, re: /\b(capricorn|makara?|cap|cp)\b/i },
+  { idx: 10, re: /\b(aquarius|kumbha?|aqu|aq)\b/i },
+  { idx: 11, re: /\b(pisces|meena?|pis|pi)\b/i },
 ];
 
+function emptyConstraints(): TargetPlanetConstraint[] {
+  return PLANET_IDS.map((id) => ({ id, signIdx: null, degInSign: null }));
+}
+
+function fillRahuKetuMirror(list: TargetPlanetConstraint[]): TargetPlanetConstraint[] {
+  const out = list.map((c) => ({ ...c }));
+  const rahu = out.find((c) => c.id === 'Rahu')!;
+  const ketu = out.find((c) => c.id === 'Ketu')!;
+  if (rahu.signIdx !== null && ketu.signIdx === null) {
+    ketu.signIdx = (rahu.signIdx + 6) % 12;
+    ketu.degInSign = rahu.degInSign;
+  } else if (ketu.signIdx !== null && rahu.signIdx === null) {
+    rahu.signIdx = (ketu.signIdx + 6) % 12;
+    rahu.degInSign = ketu.degInSign;
+  }
+  return out;
+}
+
 /**
- * Parses raw OCR text extracted from a birth chart table, screenshot, or North/South Indian PDF export.
- * Users can visually verify and tweak every extracted value before running the inverse ephemeris solver.
+ * Upscales, auto-inverts dark-mode charts, contrast-stretches grayscale (Pass 1),
+ * and produces an Otsu-thresholded black/white canvas (Pass 2) for high-accuracy OCR.
+ */
+export async function preprocessChartImage(imgUrl: string): Promise<PreprocessedImages> {
+  const img = await new Promise<HTMLImageElement>((resolve, reject) => {
+    const el = new Image();
+    el.onload = () => resolve(el);
+    el.onerror = () => reject(new Error('Failed to load image for OCR preprocessing.'));
+    el.src = imgUrl;
+  });
+
+  const maxDim = Math.max(1, img.naturalWidth, img.naturalHeight);
+  const rawScale = maxDim < 900 ? 2.2 : maxDim < 1400 ? 1.6 : 1.0;
+  const scale = Math.min(rawScale, 2400 / maxDim);
+  const w = Math.max(1, Math.round(img.naturalWidth * scale));
+  const h = Math.max(1, Math.round(img.naturalHeight * scale));
+
+  const cGray = document.createElement('canvas');
+  cGray.width = w;
+  cGray.height = h;
+  const ctxG = cGray.getContext('2d')!;
+  ctxG.imageSmoothingEnabled = true;
+  ctxG.imageSmoothingQuality = 'high';
+  ctxG.drawImage(img, 0, 0, w, h);
+
+  const imgData = ctxG.getImageData(0, 0, w, h);
+  const d = imgData.data;
+  const n = w * h;
+  const lum = new Uint8Array(n);
+  let sum = 0;
+
+  for (let i = 0; i < n; i++) {
+    const v = Math.round(0.299 * d[i * 4] + 0.587 * d[i * 4 + 1] + 0.114 * d[i * 4 + 2]);
+    lum[i] = v;
+    sum += v;
+  }
+
+  const wasInverted = sum / Math.max(1, n) < 128;
+  const hist = new Int32Array(256);
+  for (let i = 0; i < n; i++) {
+    const v = wasInverted ? 255 - lum[i] : lum[i];
+    lum[i] = v;
+    hist[v]++;
+  }
+
+  // Percentile contrast stretch (2% .. 98%)
+  const loCut = Math.floor(n * 0.02);
+  const hiCut = Math.floor(n * 0.98);
+  let acc = 0;
+  let pLo = 0;
+  let pHi = 255;
+  for (let v = 0; v < 256; v++) {
+    acc += hist[v];
+    if (acc >= loCut) { pLo = v; break; }
+  }
+  acc = 0;
+  for (let v = 255; v >= 0; v--) {
+    acc += hist[v];
+    if (acc >= n - hiCut) { pHi = v; break; }
+  }
+  const span = Math.max(1, pHi - pLo);
+
+  const enhHist = new Int32Array(256);
+  const grayData = ctxG.createImageData(w, h);
+  for (let i = 0; i < n; i++) {
+    const s = Math.max(0, Math.min(255, Math.round(((lum[i] - pLo) * 255) / span)));
+    lum[i] = s;
+    enhHist[s]++;
+    grayData.data[i * 4] = s;
+    grayData.data[i * 4 + 1] = s;
+    grayData.data[i * 4 + 2] = s;
+    grayData.data[i * 4 + 3] = 255;
+  }
+  ctxG.putImageData(grayData, 0, 0);
+  const enhancedDataUrl = cGray.toDataURL('image/png');
+
+  // Otsu global threshold for crisp binary pass (handles colored Kundli backgrounds cleanly)
+  let totalWeight = 0;
+  for (let v = 0; v < 256; v++) totalWeight += v * enhHist[v];
+  let sumB = 0;
+  let wB = 0;
+  let maxVar = -1;
+  let threshold = 150;
+  for (let t = 0; t < 256; t++) {
+    wB += enhHist[t];
+    if (wB === 0) continue;
+    const wF = n - wB;
+    if (wF === 0) break;
+    sumB += t * enhHist[t];
+    const mB = sumB / wB;
+    const mF = (totalWeight - sumB) / wF;
+    const between = wB * wF * (mB - mF) * (mB - mF);
+    if (between > maxVar) {
+      maxVar = between;
+      threshold = t;
+    }
+  }
+
+  const cBin = document.createElement('canvas');
+  cBin.width = w;
+  cBin.height = h;
+  const ctxB = cBin.getContext('2d')!;
+  const binData = ctxB.createImageData(w, h);
+  for (let i = 0; i < n; i++) {
+    const bv = lum[i] < threshold ? 0 : 255;
+    binData.data[i * 4] = bv;
+    binData.data[i * 4 + 1] = bv;
+    binData.data[i * 4 + 2] = bv;
+    binData.data[i * 4 + 3] = 255;
+  }
+  ctxB.putImageData(binData, 0, 0);
+  const binaryDataUrl = cBin.toDataURL('image/png');
+
+  return { enhancedDataUrl, binaryDataUrl, wasInverted, width: w, height: h };
+}
+
+function cleanLineForTokens(raw: string): string {
+  return raw
+    .replace(/[*^~•|[\]()]/g, ' ')
+    .replace(/(\d)\s*[oOº°]/g, '$1°')
+    .replace(/[’′`]/g, "'")
+    .replace(/[“”″]/g, '"')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+function extractDegreeFromSegment(seg: string): number | null {
+  const dms = seg.match(/\b(\d{1,2})\s*°\s*(\d{1,2})?(?:\s*'\s*(\d{1,2}))?/);
+  if (dms) {
+    const deg = Number(dms[1]);
+    const min = Number(dms[2] || 0);
+    const sec = Number(dms[3] || 0);
+    if (deg >= 0 && deg < 30 && min < 60 && sec < 60) {
+      return Math.round((deg + min / 60 + sec / 3600) * 100) / 100;
+    }
+  }
+  const colon = seg.match(/\b(\d{1,2})[:\-](\d{2})(?:[:\-](\d{2}))?\b/);
+  if (colon) {
+    const deg = Number(colon[1]);
+    const min = Number(colon[2]);
+    const sec = Number(colon[3] || 0);
+    if (deg >= 0 && deg < 30 && min < 60 && sec < 60) {
+      return Math.round((deg + min / 60 + sec / 3600) * 100) / 100;
+    }
+  }
+  const dec = seg.match(/\b(\d{1,2}\.\d{1,4})\b/);
+  if (dec) {
+    const val = Number(dec[1]);
+    if (val >= 0 && val < 30) return Math.round(val * 100) / 100;
+  }
+  return null;
+}
+
+/**
+ * Multi-planet sliding-window text parser for planetary tables, PDF exports, and screenshot OCR.
  */
 export function parseChartOcrText(rawText: string): TargetPlanetConstraint[] {
-  const defaults: TargetPlanetConstraint[] = [
-    'Asc', 'Sun', 'Moon', 'Mars', 'Mercury', 'Jupiter', 'Venus', 'Saturn', 'Rahu', 'Ketu',
-  ].map((id) => ({ id: id as TargetPlanetConstraint['id'], signIdx: null, degInSign: null }));
+  const out = emptyConstraints();
+  const lines = rawText.split(/\r?\n/).map(cleanLineForTokens).filter(Boolean);
 
-  const lines = rawText.split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
   for (const line of lines) {
+    // Collect all planet matches & positions on this line (supports inline multi-planet rows!)
+    const hits: Array<{ id: TargetPlanetConstraint['id']; start: number; end: number }> = [];
     for (const p of PLANET_ALIASES) {
-      if (!p.re.test(line)) continue;
-      const target = defaults.find((d) => d.id === p.id)!;
+      const globalRe = new RegExp(p.re.source, 'gi');
+      let m: RegExpExecArray | null;
+      while ((m = globalRe.exec(line)) !== null) {
+        if (!hits.some((h) => Math.abs(h.start - m!.index) < 2)) {
+          hits.push({ id: p.id, start: m.index, end: m.index + m[0].length });
+        }
+      }
+    }
+    hits.sort((a, b) => a.start - b.start);
+
+    for (let i = 0; i < hits.length; i++) {
+      const h = hits[i];
+      const nextStart = i + 1 < hits.length ? hits[i + 1].start : line.length;
+      const windowSeg = line.slice(h.end, Math.min(line.length, Math.max(nextStart, h.end + 42)));
+      const target = out.find((c) => c.id === h.id)!;
+
       if (target.signIdx === null) {
         for (const s of SIGN_NAME_MAP) {
-          if (s.re.test(line)) {
+          if (s.re.test(windowSeg)) {
             target.signIdx = s.idx;
             break;
           }
         }
       }
       if (target.degInSign === null) {
-        // Match formats like 14°23' or 14:23 or 14.38
-        const dmsMatch = line.match(/\b(\d{1,2})\s*[°º]\s*(\d{1,2})?(?:['’]\s*(\d{1,2}))?/);
-        if (dmsMatch) {
-          const deg = Number(dmsMatch[1]);
-          const min = Number(dmsMatch[2] || 0);
-          const sec = Number(dmsMatch[3] || 0);
-          if (deg >= 0 && deg < 30 && min < 60 && sec < 60) {
-            target.degInSign = Math.round((deg + min / 60 + sec / 3600) * 100) / 100;
-          }
-        } else {
-          const decMatch = line.match(/\b(\d{1,2}\.\d{1,4})\b/);
-          if (decMatch) {
-            const val = Number(decMatch[1]);
-            if (val >= 0 && val < 30) target.degInSign = Math.round(val * 100) / 100;
-          }
-        }
+        const deg = extractDegreeFromSegment(windowSeg);
+        if (deg !== null) target.degInSign = deg;
       }
-      break;
     }
   }
-  return defaults;
+  return fillRahuKetuMirror(out);
+}
+
+/**
+ * Spatial bounding-box parser for North Indian diamond / South Indian grid chart images:
+ * associates planet tokens (Su, Mo, Ma, Me, Ju, Ve, Sa, Ra, Ke, As) with the nearest sign number (1–12).
+ */
+export function parseSpatialWords(words: OcrWordBox[]): TargetPlanetConstraint[] {
+  const out = emptyConstraints();
+  const signNodes: Array<{ signIdx: number; cx: number; cy: number }> = [];
+  const planetNodes: Array<{ id: TargetPlanetConstraint['id']; cx: number; cy: number; deg: number | null }> = [];
+  const degNodes: Array<{ deg: number; cx: number; cy: number }> = [];
+
+  for (const w of words) {
+    if (w.confidence < 25) continue;
+    const cleaned = w.text.replace(/[*^~•|[\]()]/g, '').trim();
+    if (!cleaned) continue;
+    const cx = (w.bbox.x0 + w.bbox.x1) / 2;
+    const cy = (w.bbox.y0 + w.bbox.y1) / 2;
+
+    if (/^(?:1[0-2]|[1-9])$/.test(cleaned)) {
+      signNodes.push({ signIdx: Number(cleaned) - 1, cx, cy });
+      continue;
+    }
+    const degVal = extractDegreeFromSegment(cleaned.replace(/[oOº]/g, '°'));
+    if (degVal !== null && /°|:|\./.test(cleaned)) {
+      degNodes.push({ deg: degVal, cx, cy });
+      continue;
+    }
+    for (const p of PLANET_ALIASES) {
+      if (new RegExp(`^(?:${p.re.source.replace(/\\b/g, '')})$`, 'i').test(cleaned)) {
+        planetNodes.push({ id: p.id, cx, cy, deg: null });
+        break;
+      }
+    }
+  }
+
+  if (signNodes.length < 4 || planetNodes.length < 2) return out;
+
+  // Estimate chart scale from sign bounding box spread
+  const xs = signNodes.map((s) => s.cx);
+  const ys = signNodes.map((s) => s.cy);
+  const maxSpan = Math.max(200, Math.max(...xs) - Math.min(...xs), Math.max(...ys) - Math.min(...ys));
+  const maxAttachDist = maxSpan * 0.34;
+
+  for (const pn of planetNodes) {
+    let bestSign: number | null = null;
+    let bestDist = maxAttachDist;
+    for (const sn of signNodes) {
+      const dist = Math.hypot(pn.cx - sn.cx, pn.cy - sn.cy);
+      if (dist < bestDist) {
+        bestDist = dist;
+        bestSign = sn.signIdx;
+      }
+    }
+    if (bestSign === null) continue;
+    const target = out.find((c) => c.id === pn.id)!;
+    if (target.signIdx === null) {
+      target.signIdx = bestSign;
+    }
+    // Check nearby degree token (typically directly right of planet code)
+    if (target.degInSign === null) {
+      let bestDegDist = maxSpan * 0.14;
+      let chosenDeg: number | null = null;
+      for (const dn of degNodes) {
+        const d = Math.hypot(dn.cx - pn.cx, dn.cy - pn.cy);
+        if (d < bestDegDist && dn.cx >= pn.cx - 10) {
+          bestDegDist = d;
+          chosenDeg = dn.deg;
+        }
+      }
+      if (chosenDeg !== null) target.degInSign = chosenDeg;
+    }
+  }
+  return fillRahuKetuMirror(out);
+}
+
+export function mergeConstraints(
+  ...sets: TargetPlanetConstraint[][]
+): TargetPlanetConstraint[] {
+  const merged = emptyConstraints();
+  for (const list of sets) {
+    for (const c of list) {
+      const dst = merged.find((m) => m.id === c.id)!;
+      if (dst.signIdx === null && c.signIdx !== null) dst.signIdx = c.signIdx;
+      if (dst.degInSign === null && c.degInSign !== null && (dst.signIdx === null || dst.signIdx === c.signIdx)) {
+        dst.degInSign = c.degInSign;
+      }
+    }
+  }
+  return fillRahuKetuMirror(merged);
 }
 
 function getPlanetSiderealLon(id: TargetPlanetConstraint['id'], date: Date, ayan: number): number {
@@ -124,47 +411,10 @@ function errAgainstConstraint(actualLon: number, c: TargetPlanetConstraint): num
   }
   const actualSign = Math.floor(actualLon / 30);
   if (actualSign === c.signIdx) return 0;
-  // Minimum angular distance to target sign boundary [sign*30, sign*30+30]
   const start = c.signIdx * 30;
   const end = start + 30;
   return Math.min(angularDiff(actualLon, start), angularDiff(actualLon, end));
 }
-
-// Built-in compact global & Indian reference city anchors (real WGS84 coordinates)
-const REFERENCE_CITIES: Array<{ name: string; lat: number; lon: number; tzOffsetMin: number }> = [
-  { name: 'New Delhi, India', lat: 28.6139, lon: 77.209, tzOffsetMin: 330 },
-  { name: 'Mumbai, India', lat: 19.0761, lon: 72.8774, tzOffsetMin: 330 },
-  { name: 'Kolkata, India', lat: 22.5726, lon: 88.3639, tzOffsetMin: 330 },
-  { name: 'Chennai, India', lat: 13.0827, lon: 80.2707, tzOffsetMin: 330 },
-  { name: 'Bengaluru, India', lat: 12.9716, lon: 77.5946, tzOffsetMin: 330 },
-  { name: 'Hyderabad, India', lat: 17.385, lon: 78.4867, tzOffsetMin: 330 },
-  { name: 'Ahmedabad, India', lat: 23.0225, lon: 72.5714, tzOffsetMin: 330 },
-  { name: 'Pune, India', lat: 18.5204, lon: 73.8567, tzOffsetMin: 330 },
-  { name: 'Jaipur, India', lat: 26.9124, lon: 75.7873, tzOffsetMin: 330 },
-  { name: 'Lucknow, India', lat: 26.8467, lon: 80.9462, tzOffsetMin: 330 },
-  { name: 'Patna, India', lat: 25.5941, lon: 85.1376, tzOffsetMin: 330 },
-  { name: 'Ranchi, India', lat: 23.3441, lon: 85.3096, tzOffsetMin: 330 },
-  { name: 'Shimla, India', lat: 31.1048, lon: 77.1734, tzOffsetMin: 330 },
-  { name: 'Chandigarh, India', lat: 30.7333, lon: 76.7794, tzOffsetMin: 330 },
-  { name: 'Bhopal, India', lat: 23.2599, lon: 77.4126, tzOffsetMin: 330 },
-  { name: 'Guwahati, India', lat: 26.1445, lon: 91.7362, tzOffsetMin: 330 },
-  { name: 'Kochi, India', lat: 9.9312, lon: 76.2673, tzOffsetMin: 330 },
-  { name: 'Varanasi, India', lat: 25.3176, lon: 82.9739, tzOffsetMin: 330 },
-  { name: 'Srinagar, India', lat: 34.0837, lon: 74.7973, tzOffsetMin: 330 },
-  { name: 'Kathmandu, Nepal', lat: 27.7172, lon: 85.324, tzOffsetMin: 345 },
-  { name: 'Dhaka, Bangladesh', lat: 23.8103, lon: 90.4125, tzOffsetMin: 360 },
-  { name: 'Colombo, Sri Lanka', lat: 6.9271, lon: 79.8612, tzOffsetMin: 330 },
-  { name: 'Dubai, UAE', lat: 25.2048, lon: 55.2708, tzOffsetMin: 240 },
-  { name: 'Singapore', lat: 1.3521, lon: 103.8198, tzOffsetMin: 480 },
-  { name: 'London, UK', lat: 51.5072, lon: -0.1276, tzOffsetMin: 0 },
-  { name: 'Paris, France', lat: 48.8566, lon: 2.3522, tzOffsetMin: 60 },
-  { name: 'New York, USA', lat: 40.7128, lon: -74.006, tzOffsetMin: -300 },
-  { name: 'Chicago, USA', lat: 41.8781, lon: -87.6298, tzOffsetMin: -360 },
-  { name: 'Los Angeles, USA', lat: 34.0522, lon: -118.2437, tzOffsetMin: -480 },
-  { name: 'Toronto, Canada', lat: 43.6532, lon: -79.3832, tzOffsetMin: -300 },
-  { name: 'Sydney, Australia', lat: -33.8688, lon: 151.2093, tzOffsetMin: 600 },
-  { name: 'Tokyo, Japan', lat: 35.6762, lon: 139.6503, tzOffsetMin: 540 },
-];
 
 function formatOffset(min: number): string {
   const sign = min >= 0 ? '+' : '-';
@@ -181,116 +431,17 @@ function fmtLocal(utc: Date, offsetMin: number): { dob: string; tob: string } {
 }
 
 /**
- * Given UTC timestamp & target Ascendant sidereal longitude, solves the best matching
- * geographic point (lat, lon) either within a timezone band or globally.
- */
-function solveBestLocationForUtc(
-  utc: Date,
-  ascConstraint: TargetPlanetConstraint | undefined,
-  ayanamsaSystem: string,
-  offsetFilterMin: number | null
-): { lat: number | null; lon: number | null; label: string; errDeg: number; note: string } {
-  if (!ascConstraint || ascConstraint.signIdx === null) {
-    const offMin = offsetFilterMin ?? 330;
-    const city = REFERENCE_CITIES.find((c) => c.tzOffsetMin === offMin) || REFERENCE_CITIES[0];
-    return {
-      lat: city.lat,
-      lon: city.lon,
-      label: `Unconstrained (no Ascendant given — default ref ${city.name})`,
-      errDeg: 0,
-      note: 'Add the Ascendant (Lagna) sign & degree to solve exact latitude/longitude and local time.',
-    };
-  }
-
-  const ayan = computeAyanamsa(utc, ayanamsaSystem);
-  const targetAscSid = ascConstraint.signIdx * 30 + (ascConstraint.degInSign ?? 15);
-  const hasDeg = ascConstraint.degInSign !== null;
-
-  // Score reference cities first (with fine local-time offset allowance when offsetFilterMin === null)
-  const candidates = offsetFilterMin !== null
-    ? REFERENCE_CITIES.filter((c) => Math.abs(c.tzOffsetMin - offsetFilterMin) <= 30)
-    : REFERENCE_CITIES;
-  const pool = candidates.length > 0 ? candidates : REFERENCE_CITIES;
-
-  let bestCity = pool[0];
-  let bestErr = 999;
-  for (const c of pool) {
-    const ascTrop = computeAnglesTropical(utc, c.lat, c.lon).ascTrop;
-    const ascSid = norm360(ascTrop - ayan);
-    const err = hasDeg ? angularDiff(ascSid, targetAscSid) : (Math.floor(ascSid / 30) === ascConstraint.signIdx ? 0 : angularDiff(ascSid, targetAscSid));
-    if (err < bestErr) {
-      bestErr = err;
-      bestCity = c;
-    }
-  }
-
-  // Now refine along the analytical horizon curve for lat in [6°..40°] (or global [-45°..60°]) near best timezone longitude
-  const lonMin = offsetFilterMin !== null ? (offsetFilterMin / 60) * 15 - 16 : -180;
-  const lonMax = offsetFilterMin !== null ? (offsetFilterMin / 60) * 15 + 16 : 180;
-  let bestLat = bestCity.lat;
-  let bestLon = bestCity.lon;
-  let fineErr = bestErr;
-  const targetTrop = norm360(targetAscSid + ayan);
-  const gastHours = Astro.SiderealTime(utc);
-  const tilt = Astro.e_tilt(Astro.MakeTime(utc));
-  const rad = Math.PI / 180;
-  const deg = 180 / Math.PI;
-  const eps = tilt.tobl * rad;
-
-  if (hasDeg) {
-    const tRad = targetTrop * rad;
-    const sinT = Math.sin(tRad);
-    const cosT = Math.cos(tRad);
-    if (Math.abs(sinT) > 1e-4) {
-      for (let lon = lonMin; lon <= lonMax; lon += 1.0) {
-        const lstDeg = norm360(gastHours * 15 + lon);
-        const ramc = lstDeg * rad;
-        const num = -(Math.cos(ramc) * (cosT / sinT) + Math.sin(ramc) * Math.cos(eps));
-        const tanPhi = num / Math.sin(eps);
-        const lat = Math.atan(tanPhi) * deg;
-        if (!Number.isFinite(lat) || lat < -50 || lat > 60) continue;
-        // Verify eastern horizon quadrant (avoid descendant 180° flip)
-        const checkAsc = norm360(computeAnglesTropical(utc, lat, lon).ascTrop - ayan);
-        const err = angularDiff(checkAsc, targetAscSid);
-        if (err < fineErr) {
-          fineErr = err;
-          bestLat = Math.round(lat * 1000) / 1000;
-          bestLon = Math.round(lon * 1000) / 1000;
-        }
-      }
-    }
-  }
-
-  const label = fineErr < 2.5
-    ? `${bestLat.toFixed(2)}°${bestLat >= 0 ? 'N' : 'S'}, ${Math.abs(bestLon).toFixed(2)}°${bestLon >= 0 ? 'E' : 'W'} (nearest ref: ${bestCity.name})`
-    : `Approx ${bestCity.name}`;
-
-  const note = hasDeg
-    ? 'A single chart’s Ascendant defines a geographic curve (lat/lon locus) at a given UTC time. Refining by timezone narrows it to this coordinate band; use Reverse Geocode for the exact city name.'
-    : 'Because only the Lagna sign (no degree) was provided, multiple locations match inside this ~2-hour window.';
-
-  return {
-    lat: bestLat,
-    lon: bestLon,
-    label,
-    errDeg: Math.round(fineErr * 100) / 100,
-    note,
-  };
-}
-
-/**
- * Pure real-ephemeris inverse solver: recovers exact birth date, UTC/local time window,
- * and best-fitting geographic coordinates from a list of planet signs (and optional degrees).
+ * Pure real-ephemeris inverse solver pinned strictly to the user's FIXED birth location (lat, lon, tz, offset).
+ * Pinning (lat, lon) removes the 1D horizon ambiguity so Ascendant + Moon degrees resolve local birth time to minutes.
  */
 export function solveBirthFromChart(params: {
   constraints: TargetPlanetConstraint[];
   startYear: number;
   endYear: number;
   ayanamsaSystem: string;
-  offsetMinutes: number | null; // null = global search
-  onProgress?: (pct: number) => void;
+  fixedLocation: FixedLocation;
 }): ReverseCandidate[] {
-  const { constraints, startYear, endYear, ayanamsaSystem, offsetMinutes } = params;
+  const { constraints, startYear, endYear, ayanamsaSystem, fixedLocation } = params;
   const active = constraints.filter((c) => c.signIdx !== null);
   const planetConstraints = active.filter((c) => c.id !== 'Asc');
   const ascConstraint = active.find((c) => c.id === 'Asc');
@@ -305,7 +456,7 @@ export function solveBirthFromChart(params: {
   const endMs = Date.UTC(endYear, 11, 31, 23, 0, 0);
   const dayMs = 86400000;
 
-  // Stage 1: Coarse scan every 5 days checking slow planets + Sun margin
+  // Stage 1: Coarse scan every 5 days checking slow planets + Sun
   const coarseHits: number[] = [];
   const step5d = 5 * dayMs;
   for (let t = startMs; t <= endMs; t += step5d) {
@@ -313,20 +464,15 @@ export function solveBirthFromChart(params: {
     const ayan = computeAyanamsa(d, ayanamsaSystem);
     let ok = true;
     for (const c of slowPlanets) {
-      const lon = getPlanetSiderealLon(c.id, d, ayan);
-      const err = errAgainstConstraint(lon, c);
+      const err = errAgainstConstraint(getPlanetSiderealLon(c.id, d, ayan), c);
       if (err > (c.degInSign !== null ? 4.5 : 3.5)) {
         ok = false;
         break;
       }
     }
     if (!ok) continue;
-    // Check Sun loose bound (moves ~5° in 5 days)
     const sunC = mediumPlanets.find((x) => x.id === 'Sun');
-    if (sunC) {
-      const err = errAgainstConstraint(getPlanetSiderealLon('Sun', d, ayan), sunC);
-      if (err > 7.5) continue;
-    }
+    if (sunC && errAgainstConstraint(getPlanetSiderealLon('Sun', d, ayan), sunC) > 7.5) continue;
     coarseHits.push(t);
   }
 
@@ -346,7 +492,7 @@ export function solveBirthFromChart(params: {
       let totalErr = 0;
       let maxErr = 0;
       for (const c of planetConstraints) {
-        if (c.id === 'Moon') continue; // refined in Stage 3
+        if (c.id === 'Moon') continue;
         const err = errAgainstConstraint(getPlanetSiderealLon(c.id, d, ayan), c);
         totalErr += err;
         if (err > maxErr) maxErr = err;
@@ -355,67 +501,62 @@ export function solveBirthFromChart(params: {
           break;
         }
       }
-      if (maxErr < 900) {
-        dayHits.push({ t, score: totalErr });
-      }
+      if (maxErr < 900) dayHits.push({ t, score: totalErr });
     }
   }
 
-  // Keep best 35 day buckets for hourly + 5-min refinement
   dayHits.sort((a, b) => a.score - b.score);
-  const topDays = dayHits.slice(0, 35);
+  const topDays = dayHits.slice(0, 40);
 
-  // Stage 3: Hourly scan (and 10-min fine scan if Moon degree or Asc degree is supplied)
-  const candidates: Array<{ t: number; errSum: number; maxErr: number; errs: ReverseCandidate['perPlanetErrors'] }> = [];
-  const hourMs = 3600000;
-  const fineStepMs = (moonConstraint?.degInSign !== null || ascConstraint?.degInSign !== null) ? 600000 : 1800000;
+  // Stage 3: 30-min scan + ultra-fine 2-min scan directly at fixedLocation (lat, lon)
+  const candidates: Array<{ t: number; errSum: number; maxErr: number; errs: ReverseCandidate['perPlanetErrors']; ascErr: number }> = [];
+  const hasFineDeg = Boolean(ascConstraint?.degInSign !== null || moonConstraint?.degInSign !== null);
+  const coarseHourMs = 30 * 60000;
+  const fineStepMs = hasFineDeg ? 2 * 60000 : 10 * 60000;
+
+  const evalAt = (t: number) => {
+    const d = new Date(t);
+    const ayan = computeAyanamsa(d, ayanamsaSystem);
+    let sum = 0;
+    let mx = 0;
+    for (const c of planetConstraints) {
+      const err = errAgainstConstraint(getPlanetSiderealLon(c.id, d, ayan), c);
+      sum += err;
+      if (err > mx) mx = err;
+    }
+    let ascErr = 0;
+    if (ascConstraint && ascConstraint.signIdx !== null) {
+      const ascSid = norm360(computeAnglesTropical(d, fixedLocation.lat, fixedLocation.lon).ascTrop - ayan);
+      ascErr = errAgainstConstraint(ascSid, ascConstraint);
+      sum += ascErr; // Full weight because exact (lat, lon) is locked!
+      if (ascErr > mx) mx = ascErr;
+    }
+    return { sum, mx, ascErr };
+  };
 
   for (const dh of topDays) {
     let bestT = dh.t;
     let bestSum = Infinity;
     let bestMax = Infinity;
+    let bestAscErr = 0;
 
-    for (let dt = -12 * hourMs; dt <= 12 * hourMs; dt += hourMs) {
-      const t = dh.t + dt;
-      const d = new Date(t);
-      const ayan = computeAyanamsa(d, ayanamsaSystem);
-      let sum = 0;
-      let mx = 0;
-      for (const c of planetConstraints) {
-        const err = errAgainstConstraint(getPlanetSiderealLon(c.id, d, ayan), c);
-        sum += err;
-        if (err > mx) mx = err;
-      }
-      if (ascConstraint && ascConstraint.signIdx !== null) {
-        const refLon = offsetMinutes !== null ? (offsetMinutes / 60) * 15 : 77.2;
-        const ascLon = norm360(computeAnglesTropical(d, 22, refLon).ascTrop - ayan);
-        const ae = errAgainstConstraint(ascLon, ascConstraint);
-        // Weight Asc softly during UTC time search (location adjusts it further)
-        sum += ae * 0.35;
-      }
-      if (sum < bestSum) {
-        bestSum = sum;
-        bestMax = mx;
-        bestT = t;
+    for (let dt = -12 * 3600000; dt <= 12 * 3600000; dt += coarseHourMs) {
+      const r = evalAt(dh.t + dt);
+      if (r.sum < bestSum) {
+        bestSum = r.sum;
+        bestMax = r.mx;
+        bestAscErr = r.ascErr;
+        bestT = dh.t + dt;
       }
     }
 
-    // Fine 10-min refinement around best hour
-    for (let dt = -hourMs; dt <= hourMs; dt += fineStepMs) {
-      const t = bestT + dt;
-      const d = new Date(t);
-      const ayan = computeAyanamsa(d, ayanamsaSystem);
-      let sum = 0;
-      let mx = 0;
-      for (const c of planetConstraints) {
-        const err = errAgainstConstraint(getPlanetSiderealLon(c.id, d, ayan), c);
-        sum += err;
-        if (err > mx) mx = err;
-      }
-      if (sum < bestSum) {
-        bestSum = sum;
-        bestMax = mx;
-        bestT = t;
+    for (let dt = -45 * 60000; dt <= 45 * 60000; dt += fineStepMs) {
+      const r = evalAt(bestT + dt);
+      if (r.sum < bestSum) {
+        bestSum = r.sum;
+        bestMax = r.mx;
+        bestAscErr = r.ascErr;
+        bestT = bestT + dt;
       }
     }
 
@@ -424,20 +565,28 @@ export function solveBirthFromChart(params: {
     const errs: ReverseCandidate['perPlanetErrors'] = planetConstraints.map((c) => {
       const actualLon = getPlanetSiderealLon(c.id, bestDate, ayan);
       const sIdx = Math.floor(actualLon / 30);
-      const degIn = actualLon % 30;
       const e = errAgainstConstraint(actualLon, c);
       return {
         id: c.id,
         expected: c.degInSign !== null ? `${SIGNS[c.signIdx!].abbr} ${degToDMS(c.degInSign)}` : SIGNS[c.signIdx!].name,
-        actual: `${SIGNS[sIdx].abbr} ${degToDMS(degIn)}`,
+        actual: `${SIGNS[sIdx].abbr} ${degToDMS(actualLon % 30)}`,
         errDeg: Math.round(e * 100) / 100,
       };
     });
 
-    candidates.push({ t: bestT, errSum: bestSum, maxErr: bestMax, errs });
+    if (ascConstraint && ascConstraint.signIdx !== null) {
+      const actualAscLon = norm360(computeAnglesTropical(bestDate, fixedLocation.lat, fixedLocation.lon).ascTrop - ayan);
+      errs.unshift({
+        id: 'Asc',
+        expected: ascConstraint.degInSign !== null ? `${SIGNS[ascConstraint.signIdx].abbr} ${degToDMS(ascConstraint.degInSign)}` : SIGNS[ascConstraint.signIdx].name,
+        actual: `${SIGNS[Math.floor(actualAscLon / 30)].abbr} ${degToDMS(actualAscLon % 30)}`,
+        errDeg: Math.round(bestAscErr * 100) / 100,
+      });
+    }
+
+    candidates.push({ t: bestT, errSum: bestSum, maxErr: bestMax, errs, ascErr: bestAscErr });
   }
 
-  // Deduplicate solutions within 24 hours of each other & sort by accuracy
   candidates.sort((a, b) => a.errSum - b.errSum);
   const deduped: typeof candidates = [];
   for (const c of candidates) {
@@ -445,45 +594,31 @@ export function solveBirthFromChart(params: {
     if (deduped.length >= 6) break;
   }
 
-  const usedOffset = offsetMinutes ?? 330;
   return deduped.map((cand) => {
     const utcDate = new Date(cand.t);
-    const loc = solveBestLocationForUtc(utcDate, ascConstraint, ayanamsaSystem, offsetMinutes);
-    const matchedCount = cand.errs.filter((e) => e.errDeg <= 2.0).length + (ascConstraint && loc.errDeg <= 3.0 ? 1 : 0);
-    const total = cand.errs.length + (ascConstraint ? 1 : 0);
-    const avgErr = cand.errs.reduce((acc, e) => acc + e.errDeg, 0) / Math.max(1, cand.errs.length);
+    const matchedCount = cand.errs.filter((e) => e.errDeg <= 1.5).length;
+    const total = cand.errs.length;
+    const avgErr = cand.errs.reduce((acc, e) => acc + e.errDeg, 0) / Math.max(1, total);
     const confidence = Math.max(5, Math.min(99, Math.round((1 - Math.min(avgErr, 20) / 22) * 100)));
-    const { dob, tob } = fmtLocal(utcDate, usedOffset);
-
-    if (ascConstraint) {
-      const ayan = computeAyanamsa(utcDate, ayanamsaSystem);
-      const actualAscLon = loc.lat !== null && loc.lon !== null
-        ? norm360(computeAnglesTropical(utcDate, loc.lat, loc.lon).ascTrop - ayan)
-        : 0;
-      cand.errs.unshift({
-        id: 'Asc',
-        expected: ascConstraint.degInSign !== null ? `${SIGNS[ascConstraint.signIdx!].abbr} ${degToDMS(ascConstraint.degInSign)}` : SIGNS[ascConstraint.signIdx!].name,
-        actual: `${SIGNS[Math.floor(actualAscLon / 30)].abbr} ${degToDMS(actualAscLon % 30)}`,
-        errDeg: loc.errDeg,
-      });
-    }
+    const { dob, tob } = fmtLocal(utcDate, fixedLocation.offsetMinutes);
 
     return {
       utcDate,
       dob,
       tob,
-      utcOffset: formatOffset(usedOffset),
-      offsetMinutes: usedOffset,
-      lat: loc.lat,
-      lon: loc.lon,
-      locationLabel: loc.label,
+      utcOffset: formatOffset(fixedLocation.offsetMinutes),
+      offsetMinutes: fixedLocation.offsetMinutes,
+      lat: fixedLocation.lat,
+      lon: fixedLocation.lon,
+      tz: fixedLocation.tz,
+      locationLabel: fixedLocation.name,
       confidence,
       avgErrorDeg: Math.round(avgErr * 100) / 100,
       maxErrorDeg: Math.round(cand.maxErr * 100) / 100,
       matchedCount,
       totalConstraints: total,
       perPlanetErrors: cand.errs,
-      locationNote: loc.note,
+      locationNote: `Solved strictly at your fixed birthplace (${fixedLocation.name}: ${fixedLocation.lat.toFixed(5)}°, ${fixedLocation.lon.toFixed(5)}°, ${fixedLocation.tz} / UTC${formatOffset(fixedLocation.offsetMinutes)})${hasFineDeg ? ' using 2-minute precision.' : ' — add exact Moon/Asc degrees to narrow local time to minutes.'}`,
     };
   });
 }
