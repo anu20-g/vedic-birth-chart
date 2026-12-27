@@ -70,6 +70,12 @@ function TrendChartSVG({ points, activeYears }: { points: YearlyTrendPoint[]; ac
 export default function OutlookPage() {
   const { chart, input } = useChart();
   const [selectedYears, setSelectedYears] = useState<2 | 5 | 10 | 15 | 20>(5);
+  const [expanded, setExpanded] = useState<Record<string, boolean>>({ wealth: true });
+
+  const toggleCard = (key: string) => setExpanded((m) => ({ ...m, [key]: !m[key] }));
+  const setAllCards = (val: boolean) => {
+    setExpanded({ health: val, wealth: val, career: val, relationships: val, growth: val });
+  };
 
   const report = useMemo(() => (chart ? computeLifeOutlook(chart) : null), [chart]);
   const active = report?.horizons.find((h) => h.years === selectedYears) ?? null;
@@ -164,57 +170,153 @@ export default function OutlookPage() {
 
       {/* 5 Life Pillars (Health, Wealth, Career, Relationships, Growth) */}
       <section className="mt-8 space-y-4">
-        <h2 className="font-serif text-2xl sm:text-3xl font-semibold text-ink">
-          Pillar-by-Pillar Breakdown — {active.label}
-        </h2>
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
-          {active.pillars.map((p) => (
-            <div
-              key={p.key}
-              className={`bg-card border-l-2 border-t border-r border-b border-rule p-5 space-y-2.5 break-inside-avoid ${
-                p.tone === 'teal' ? 'border-l-teal' : p.tone === 'brass' ? 'border-l-brass' : 'border-l-vermilion'
-              }`}
-            >
-              <div className="flex items-baseline justify-between gap-2 pb-2 border-b border-rule">
-                <h3 className="font-serif text-2xl font-semibold text-ink">{p.label}</h3>
-                <div className="font-mono text-right">
-                  <span className="text-lg font-bold tabular-nums text-ink">{p.score}</span>
-                  <span className="text-xs text-stone"> / 100 · </span>
-                  <span className={`text-[11px] uppercase font-bold ${p.tone === 'teal' ? 'text-teal' : p.tone === 'brass' ? 'text-brass' : 'text-vermilion'}`}>
-                    {p.rating}
-                  </span>
+        <div className="flex flex-wrap items-baseline justify-between gap-2">
+          <h2 className="font-serif text-2xl sm:text-3xl font-semibold text-ink">
+            Pillar-by-Pillar Breakdown — {active.label}
+          </h2>
+          <div className="flex gap-2 text-[11px] font-mono">
+            <button type="button" onClick={() => setAllCards(true)} className="border border-rule px-2.5 py-1 hover:border-ink">
+              Expand All 5
+            </button>
+            <button type="button" onClick={() => setAllCards(false)} className="border border-rule px-2.5 py-1 hover:border-ink">
+              Collapse All
+            </button>
+          </div>
+        </div>
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-5 items-start">
+          {active.pillars.map((p) => {
+            const isOpen = !!expanded[p.key];
+            return (
+              <div
+                key={p.key}
+                className={`bg-card border-l-2 border-t border-r border-b border-rule p-5 space-y-2.5 break-inside-avoid ${
+                  p.tone === 'teal' ? 'border-l-teal' : p.tone === 'brass' ? 'border-l-brass' : 'border-l-vermilion'
+                }`}
+              >
+                <div className="flex items-baseline justify-between gap-2 pb-2 border-b border-rule">
+                  <h3 className="font-serif text-2xl font-semibold text-ink">{p.label}</h3>
+                  <div className="font-mono text-right">
+                    <span className="text-lg font-bold tabular-nums text-ink">{p.score}</span>
+                    <span className="text-xs text-stone"> / 100 · </span>
+                    <span className={`text-[11px] uppercase font-bold ${p.tone === 'teal' ? 'text-teal' : p.tone === 'brass' ? 'text-brass' : 'text-vermilion'}`}>
+                      {p.rating}
+                    </span>
+                  </div>
                 </div>
-              </div>
 
-              <div className="w-full h-2 bg-paper border border-rule overflow-hidden">
-                <div
-                  style={{ width: `${p.score}%` }}
-                  className={`h-full ${p.tone === 'teal' ? 'bg-teal' : p.tone === 'brass' ? 'bg-brass' : 'bg-vermilion'}`}
-                />
-              </div>
+                <div className="w-full h-2 bg-paper border border-rule overflow-hidden">
+                  <div
+                    style={{ width: `${p.score}%` }}
+                    className={`h-full ${p.tone === 'teal' ? 'bg-teal' : p.tone === 'brass' ? 'bg-brass' : 'bg-vermilion'}`}
+                  />
+                </div>
 
-              <div className="flex flex-wrap gap-1.5 text-[10px] font-mono">
-                {p.drivers.map((d) => (
-                  <span key={d} className="px-2 py-0.5 border border-rule bg-paper text-stone">
-                    {d}
-                  </span>
-                ))}
-              </div>
+                <p className="font-mono text-[11px] font-semibold text-teal">
+                  {p.deep.headlineBadge}
+                </p>
 
-              <p className="text-xs leading-relaxed">
-                <span className="font-mono text-[10px] uppercase font-bold text-vermilion mr-1.5">Cause</span>
-                <span className="text-ink">{p.cause}</span>
-              </p>
-              <p className="text-xs leading-relaxed">
-                <span className="font-mono text-[10px] uppercase font-bold text-teal mr-1.5">Simple Meaning</span>
-                <span className="text-ink">{p.meaning}</span>
-              </p>
-              <div className="border-l-2 border-brass scenario-strip px-3 py-1.5 text-xs">
-                <span className="font-mono text-[10px] uppercase font-bold text-brass mr-1.5">Practical Step</span>
-                <span className="text-umber">{p.practicalStep}</span>
+                <div className="flex flex-wrap gap-1.5 text-[10px] font-mono">
+                  {p.drivers.map((d) => (
+                    <span key={d} className="px-2 py-0.5 border border-rule bg-paper text-stone">
+                      {d}
+                    </span>
+                  ))}
+                </div>
+
+                <p className="text-xs leading-relaxed">
+                  <span className="font-mono text-[10px] uppercase font-bold text-vermilion mr-1.5">Cause</span>
+                  <span className="text-ink">{p.cause}</span>
+                </p>
+                <p className="text-xs leading-relaxed">
+                  <span className="font-mono text-[10px] uppercase font-bold text-teal mr-1.5">Simple Meaning</span>
+                  <span className="text-ink">{p.meaning}</span>
+                </p>
+                <div className="border-l-2 border-brass scenario-strip px-3 py-1.5 text-xs">
+                  <span className="font-mono text-[10px] uppercase font-bold text-brass mr-1.5">Practical Step</span>
+                  <span className="text-umber">{p.practicalStep}</span>
+                </div>
+
+                <button
+                  type="button"
+                  onClick={() => toggleCard(p.key)}
+                  className="mt-1 w-full border border-rule bg-paper hover:border-ink hover:bg-paperDeep py-1.5 px-3 text-[11px] font-mono uppercase tracking-wider font-semibold text-ink flex items-center justify-between transition-colors"
+                >
+                  <span>{isOpen ? 'Hide deep breakdown' : 'Read more — deep breakdown'}</span>
+                  <span>{isOpen ? '▴' : '▾'}</span>
+                </button>
+
+                {isOpen && (
+                  <div className="pt-3 mt-2 border-t border-rule space-y-3.5 text-xs">
+                    {/* Sub-metrics KPI grid */}
+                    <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
+                      {p.deep.subMetrics.map((sm) => (
+                        <div key={sm.label} className="border border-rule bg-paper/70 px-2.5 py-2">
+                          <span className="block font-mono text-[9.5px] uppercase tracking-wider text-stone">
+                            {sm.label}
+                          </span>
+                          <span className="block font-mono text-[11px] font-bold text-ink mt-0.5 leading-snug">
+                            {sm.value}
+                          </span>
+                        </div>
+                      ))}
+                    </div>
+
+                    {/* Peak vs Watch years */}
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 font-mono text-[11px]">
+                      <div className="border-l-2 border-teal bg-tealSoft/40 px-2.5 py-1.5">
+                        <span className="block text-[9.5px] uppercase text-teal font-bold">Peak Years</span>
+                        <span className="text-ink">{p.deep.peakYears}</span>
+                      </div>
+                      <div className="border-l-2 border-vermilion bg-vermilionSoft/40 px-2.5 py-1.5">
+                        <span className="block text-[9.5px] uppercase text-vermilion font-bold">Watch / Caution Years</span>
+                        <span className="text-ink">{p.deep.watchYears}</span>
+                      </div>
+                    </div>
+
+                    {/* Governing Houses Audit */}
+                    <div className="overflow-x-auto border border-rule">
+                      <table className="ledger-table text-[11px]">
+                        <thead>
+                          <tr>
+                            <th>House</th>
+                            <th>Sign</th>
+                            <th>Lord</th>
+                            <th>State</th>
+                          </tr>
+                        </thead>
+                        <tbody>
+                          {p.deep.houseAudit.map((ha) => (
+                            <tr key={ha.house}>
+                              <td className="font-mono font-bold text-ink whitespace-normal min-w-[100px]">{ha.house}</td>
+                              <td className="font-mono">{ha.sign}</td>
+                              <td className="font-mono whitespace-normal min-w-[90px]">{ha.lord}</td>
+                              <td className="font-mono text-[10px] text-umber whitespace-normal min-w-[115px]">{ha.state}</td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    </div>
+
+                    {/* Hyper-detailed chart-grounded points */}
+                    <div className="space-y-2.5">
+                      {p.deep.deepPoints.map((dp) => (
+                        <div key={dp.title} className="border-l-2 border-rule pl-2.5">
+                          <p className="font-semibold text-ink">{dp.title}</p>
+                          <p className="text-umber leading-relaxed mt-0.5">{dp.detail}</p>
+                        </div>
+                      ))}
+                    </div>
+
+                    {p.deep.disclaimer && (
+                      <p className="text-[10.5px] font-mono text-stone bg-paper border border-rule p-2 leading-relaxed">
+                        {p.deep.disclaimer}
+                      </p>
+                    )}
+                  </div>
+                )}
               </div>
-            </div>
-          ))}
+            );
+          })}
         </div>
       </section>
 
